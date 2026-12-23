@@ -4,18 +4,18 @@
 import http from 'node:http';import fs from 'node:fs';import path from 'node:path';import {createRequire} from 'node:module';
 const require=createRequire(process.env.MODULES?path.join(process.env.MODULES,'x.js'):import.meta.url);
 const {chromium,devices}=require('playwright');
-const root=path.resolve(import.meta.dirname,'..'),N=+process.env.PHONES||6,shots=process.env.SHOTS;
+const root=path.resolve(import.meta.dirname,'..'),N=+process.env.PHONES||6,shots=process.env.SHOTS,PORT=+process.env.PORT||8123;
 const types={'.html':'text/html','.js':'text/javascript'};
 const web=http.createServer((q,r)=>{const f=path.join(root,path.normalize(decodeURIComponent(new URL(q.url,'http://x').pathname)).replace(/\/$/,'/index.html'));
   if(!f.startsWith(root)||!fs.existsSync(f)){r.writeHead(404).end();return}r.writeHead(200,{'content-type':types[path.extname(f)]||'text/plain'});r.end(fs.readFileSync(f))});
-await new Promise(ok=>web.listen(8123,ok));
+await new Promise(ok=>web.listen(PORT,ok));
 let relays=process.env.RELAYS?process.env.RELAYS.split(','):null;
 if(process.env.RELAY=='local'){
   const {Aedes}=require('aedes'),{WebSocketServer,createWebSocketStream}=require('ws');const broker=await Aedes.createBroker();
-  const s=http.createServer();new WebSocketServer({server:s}).on('connection',(w,q)=>broker.handle(createWebSocketStream(w),q));await new Promise(ok=>s.listen(8124,ok));
-  relays=['ws://localhost:8124','ws://localhost:9/dead'];
+  const s=http.createServer();new WebSocketServer({server:s}).on('connection',(w,q)=>broker.handle(createWebSocketStream(w),q));await new Promise(ok=>s.listen(PORT+1,ok));
+  relays=[`ws://localhost:${PORT+1}`,'ws://localhost:9/dead'];
 }
-const base=process.env.BASE||'http://localhost:8123/',errs=[];
+const base=process.env.BASE||`http://localhost:${PORT}/`,errs=[];
 const check=(ok,what)=>{if(!ok)throw new Error('FAILED: '+what);console.log('ok  '+what)};
 const b=await chromium.launch();
 const ctx=async o=>{const c=await b.newContext(o);await c.route(/fonts\.(googleapis|gstatic)/,r=>r.abort());if(relays)await c.addInitScript(r=>{window.XNET_RELAYS=r},relays);await c.addInitScript(()=>sessionStorage.setItem('gift-opened','1'));
