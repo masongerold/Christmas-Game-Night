@@ -1,0 +1,25 @@
+name: Phones test
+# Plays a round with simulated phones over the real public relays.
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  phones:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        relays: ['', 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt']
+    name: phones (${{ matrix.relays || 'all relays' }})
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - run: mkdir -p /tmp/t && cd /tmp/t && npm init -y >/dev/null && npm i playwright && npx playwright install --with-deps chromium
+      - run: node test/phones.mjs
+        env:
+          MODULES: /tmp/t
+          RELAYS: ${{ matrix.relays }}

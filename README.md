@@ -1,1 +1,10 @@
-# Christmas-Game-Night
+# Christmas Game Night
+
+A party game night for one TV and a room full of people.
+
+- `index.html` is the TV. It runs all six games by itself, with no phones needed.
+- `play.html` is what guests get when they scan the code on the TV's "Play with phones" screen.
+- `net.js` connects the two through free public MQTT relays. Messages are encrypted with a key made from the room code.
+- `vendor/` holds [MQTT.js](https://github.com/mqttjs/MQTT.js) 5.18.1 and [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) 2.0.4, both MIT licensed.
+
+`test/phones.mjs` plays a full round with simulated phones. By default it uses the real relays. `RELAY=local` uses a local one.
