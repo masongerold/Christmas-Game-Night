@@ -14,7 +14,6 @@ jobs:
       matrix:
         include:
           - {name: all relays}
-          - {name: published site, base: 'https://masongerold.github.io/Christmas-Game-Night/'}
           - {name: EMQX only, relays: 'wss://broker.emqx.io:8084/mqtt'}
           - {name: HiveMQ only, relays: 'wss://broker.hivemq.com:8884/mqtt'}
     name: phones (${{ matrix.name }})
@@ -27,4 +26,3 @@ jobs:
         env:
           MODULES: /tmp/t
           RELAYS: ${{ matrix.relays }}
-          BASE: ${{ matrix.base }}

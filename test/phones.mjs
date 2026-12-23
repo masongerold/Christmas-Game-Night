@@ -4,18 +4,18 @@
 import http from 'node:http';import fs from 'node:fs';import path from 'node:path';import {createRequire} from 'node:module';
 const require=createRequire(process.env.MODULES?path.join(process.env.MODULES,'x.js'):import.meta.url);
 const {chromium,devices}=require('playwright');
-const root=path.resolve(import.meta.dirname,'..'),N=+process.env.PHONES||6,shots=process.env.SHOTS;
+const root=path.resolve(import.meta.dirname,'..'),N=+process.env.PHONES||6,shots=process.env.SHOTS,PORT=+process.env.PORT||8123;
 const types={'.html':'text/html','.js':'text/javascript'};
 const web=http.createServer((q,r)=>{const f=path.join(root,path.normalize(decodeURIComponent(new URL(q.url,'http://x').pathname)).replace(/\/$/,'/index.html'));
   if(!f.startsWith(root)||!fs.existsSync(f)){r.writeHead(404).end();return}r.writeHead(200,{'content-type':types[path.extname(f)]||'text/plain'});r.end(fs.readFileSync(f))});
-await new Promise(ok=>web.listen(8123,ok));
+await new Promise(ok=>web.listen(PORT,ok));
 let relays=process.env.RELAYS?process.env.RELAYS.split(','):null;
 if(process.env.RELAY=='local'){
   const {Aedes}=require('aedes'),{WebSocketServer,createWebSocketStream}=require('ws');const broker=await Aedes.createBroker();
-  const s=http.createServer();new WebSocketServer({server:s}).on('connection',(w,q)=>broker.handle(createWebSocketStream(w),q));await new Promise(ok=>s.listen(8124,ok));
-  relays=['ws://localhost:8124','ws://localhost:9/dead'];
+  const s=http.createServer();new WebSocketServer({server:s}).on('connection',(w,q)=>broker.handle(createWebSocketStream(w),q));await new Promise(ok=>s.listen(PORT+1,ok));
+  relays=[`ws://localhost:${PORT+1}`,'ws://localhost:9/dead'];
 }
-const base=process.env.BASE||'http://localhost:8123/',errs=[];
+const base=process.env.BASE||`http://localhost:${PORT}/`,errs=[];
 const check=(ok,what)=>{if(!ok)throw new Error('FAILED: '+what);console.log('ok  '+what)};
 const b=await chromium.launch();
 const ctx=async o=>{const c=await b.newContext(o);await c.route(/fonts\.(googleapis|gstatic)/,r=>r.abort());if(relays)await c.addInitScript(r=>{window.XNET_RELAYS=r},relays);await c.addInitScript(()=>sessionStorage.setItem('gift-opened','1'));
@@ -60,8 +60,36 @@ try{
   await ph[1].reload();await ph[1].waitForSelector('#hd:not([hidden])');check(true,'a reloaded phone rejoins by itself');
   await d.click('#gt');await tv.waitForSelector('#snext');await d.waitForSelector('.mid .big');check(true,'the drawer can end the round');await snap(tv,'tv-draw-done');
   await tv.reload();await tv.waitForFunction(n=>document.querySelector('#joinChip').textContent.includes(n+' phone'),N);check(true,'phones reconnect after the TV reloads');
+  // thumb race: set up on the TV, typed on the phones
+  check(await tv.evaluate(async()=>{await XNet.script('keys.js');return XKeys.WORDS.join(' ')==document.querySelector('#t9words').textContent.trim().split(/\s+/).join(' ')}),'phones and laptop share the same T9 words');
+  await tv.evaluate(()=>location.hash='texting');await tv.waitForSelector('[data-rc]');await snap(tv,'tv-race-setup');
+  const type=async(p,dev,tx)=>{ // tap the keys, in the page, the way fast thumbs would
+    await p.waitForSelector('#kb button:not([disabled])');
+    return p.evaluate(async({dev,tx})=>{
+      const tap=k=>{const b=document.querySelector(`#kb [data-k="${k}"]`),t=new Event('touchstart',{bubbles:true,cancelable:true});b.dispatchEvent(t);b.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true}));if(!t.defaultPrevented)throw Error('a tap could zoom')},nap=ms=>new Promise(r=>setTimeout(r,ms));
+      const pads=['abc','def','ghi','jkl','mno','pqrs','tuv','wxyz'];let y=0,x=0,last='';
+      const words=tx.split(' ');
+      if(dev=='t9p'){for(const [i,w] of words.entries()){for(const c of w)tap(pads.findIndex(g=>g.includes(c))+2);for(let n=0;n<12&&document.querySelector('#kb')&&document.querySelector('#lcd u')?.textContent!=w;n++)tap('next');if(i<words.length-1)tap('0');await nap(30)}return}
+      for(const c of tx){
+        if(dev=='qw')tap(c);
+        else if(dev=='t9'){if(c==' '){tap('0');last='';continue}const g=pads.findIndex(g=>g.includes(c));if(last===g)tap('next');for(let n=0;n<=pads[g].indexOf(c);n++)tap(g+2);last=g}
+        else{const i=c==' '?26:c.charCodeAt(0)-97,Y=i/7|0,X=i%7;while(y<Y){tap('down');y++}while(y>Y){tap('up');y--}while(x<X){tap('right');x++}while(x>X){tap('left');x--}tap('ok')}
+        await nap(12)}
+    },{dev,tx})};
+  for(const [r,dev] of ['abc','t9','t9p','qw'].entries()){
+    if(r)await tv.click(`[data-round="${r}"]`);if(dev=='qw')await tv.check('#xall');
+    await tv.waitForTimeout(700);await tv.click('#startR');await tv.waitForFunction(()=>document.querySelector('.lane')&&!document.querySelector('#rph').textContent.startsWith('Racers'));
+    const tx=(await tv.textContent('#rph')).replaceAll(' · ',' '),run=[];await tv.waitForTimeout(500);for(const p of ph)if(await p.$('#kb'))run.push(p);
+    check(run.length==(dev=='qw'?N:3),`${run.length} phones are racing on ${dev}`);
+    const full=run[0].viewportSize();for(const size of [{width:375,height:550},full]){await run[0].setViewportSize(size);const fit=await run[0].evaluate(()=>{const k=document.querySelector('#kb').getBoundingClientRect(),p=document.querySelector('#rph>div').getBoundingClientRect(),q=document.querySelector('#rph').getBoundingClientRect();return k.bottom<=innerHeight+1&&k.right<=innerWidth&&p.height<=q.height});check(fit,`the ${dev} keyboard fits on a ${size.width} by ${size.height} screen`)}
+    if(dev=='qw'){await type(run[1],dev,tx.slice(0,20));await tv.waitForTimeout(900);await snap(run[1],'p-race-'+dev);await snap(tv,'tv-race');await Promise.all(run.map((p,i)=>i==1?p.evaluate(()=>document.querySelector('#rq').click()):type(p,dev,tx)))}
+    else{await snap(run[0],'p-race-'+dev);await Promise.all(run.map(p=>type(p,dev,tx)))}
+    await tv.waitForSelector('#aw');const t=await tv.$$eval('.lb>div',d=>d.map(x=>x.textContent));check(t.length==run.length&&t.filter(x=>/\ds$/.test(x)).length==run.length-(dev=='qw'?1:0),`${dev} times reached the TV`);
+    if(dev=='qw'){await snap(tv,'tv-race-results');await snap(run[0],'p-race-result')}
+  }
   // backup: no phones
   await tv.evaluate(()=>location.hash='join');await tv.click('#poff');await tv.evaluate(()=>location.hash='trivia');await tv.waitForSelector('#trev');check(!(await tv.$('#phc'))&&(await tv.textContent('#app')).includes('fingers'),'with phones off, the TV version plays as before');
+  await tv.evaluate(()=>location.hash='texting');await tv.click('[data-round="1"]');await tv.click('#startR');await tv.click('#go');await tv.click('[data-k="2"]');check((await tv.textContent('#lcd'))=='a','the laptop keypad still types one letter per click');
   check(!errs.length,'no page errors '+errs.join(' | '));
 }catch(e){console.error(e.message.slice(0,600),errs);process.exitCode=1}
 await b.close();process.exit();

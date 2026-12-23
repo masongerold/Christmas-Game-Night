@@ -51,6 +51,21 @@ label{font-weight:900;display:block;margin-bottom:6px}
 .teams button{background-color:var(--tc);border-radius:0;min-height:84px;text-align:left;font-size:22px}
 .teams small{display:block;font-size:15px;font-weight:800}
 a{color:var(--y);font-weight:900}
+body.racing #hd{display:none}
+.race{flex:1;display:flex;flex-direction:column;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;padding-top:env(safe-area-inset-top)}
+.race .rt{display:flex;justify-content:space-between;align-items:center;padding:8px 14px;background-color:var(--dk)}
+.race .rt button{width:auto;min-height:44px;padding:4px 14px;font-size:16px}
+.rph{padding:10px 14px;font-size:20px;font-weight:900;line-height:1.35;flex:1;overflow:hidden;display:flex;align-items:center}
+.rph .ok{color:var(--y)}.rph .bad{background:var(--pk)}.rph .todo{color:var(--lt)}
+.lcd{background:var(--lt);color:var(--dk);margin:0 14px 10px;padding:8px 12px;height:44px;font:700 20px/28px ui-monospace,Menlo,monospace;white-space:pre;overflow:hidden;display:flex;justify-content:flex-end}
+.lcd>span{flex:none;min-width:100%}.lcd u{text-decoration:none;background:var(--dk);color:var(--lt)}.lcd small{font-size:13px}
+#kb{padding:0 8px calc(10px + env(safe-area-inset-bottom))}#kb button{touch-action:none;border:2px solid transparent;background-clip:padding-box;border-radius:7px;padding:0;background-color:var(--lt);background-image:none;color:var(--dk)}
+#kb button.flash{background-color:var(--y)}#kb button:disabled{opacity:.5}
+.keys{display:grid;grid-template-columns:repeat(3,1fr)}.keys button{min-height:min(66px,11vh);line-height:1.1}.keys b{display:block;font-size:23px}.keys small{font-size:14px;letter-spacing:.08em;text-transform:uppercase}
+.qwk{margin:0 -5px}.qwk>div{display:flex;justify-content:center}.qwk button{width:10%;min-height:min(56px,9.5vh);font-size:21px}.qwk .wide{width:15%}.qwk .space{width:62%;font-size:16px}
+.abc{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:8px}.abc div{background:var(--pu);text-align:center;font-size:20px;font-weight:900;padding:5px 0;border-radius:3px}.abc .cur{background:var(--y);color:var(--dk)}
+.dpad{display:grid;grid-template-columns:repeat(3,min(27vw,110px));justify-content:center}.dpad button{min-height:min(62px,10vh);font-size:21px}#kb .ok{background-color:var(--y)}
+@media(max-height:600px){.rph{font-size:17px;line-height:1.3;padding:6px 14px}.abc div{padding:1px 0;font-size:18px}.dpad button{min-height:9vh}.keys button{min-height:10vh}.race .rt{padding:4px 14px}}
 body.drawing{overflow:hidden;position:fixed;inset:0;overscroll-behavior:none}
 </style>
 </head>
@@ -60,6 +75,7 @@ body.drawing{overflow:hidden;position:fixed;inset:0;overscroll-behavior:none}
 <main id="app"><div class="mid"><h1 class="kt">Game Night</h1><p>Loading…</p></div></main>
 <noscript>This page needs JavaScript.</noscript>
 <script src="net.js"></script>
+<script src="keys.js"></script>
 <script>
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -115,7 +131,7 @@ document.addEventListener('pointerdown',awake,{once:true});
 
 /* ---- screens: each gives a key, and the page is only rebuilt when the key changes ---- */
 function show(key,html,bind){
-  if(key===shown)return;shown=key;document.body.classList.toggle('drawing',key.startsWith('pad'));
+  if(key===shown)return;shown=key;document.body.classList.toggle('drawing',/^(pad|race)/.test(key));document.body.classList.toggle('racing',key.startsWith('race'));
   pad=null;$('#app').innerHTML=html;scrollTo(0,0);if(bind)bind();clock();
 }
 const wait=(key,big,small,extra='')=>show(key,`<div class="mid"><div class="big">${kt(big)}</div><p style="font-size:21px;font-weight:800">${small}</p>${extra}</div>`);
@@ -131,7 +147,7 @@ function draw(){
   if(g.k=='stuffers')return stuffers(g,p,T);
   if(g.k=='scribble')return scribble(g,p,T);
   if(g.k=='dial'||g.k=='reverse')return wait('peek-'+g.k,'Eyes up!','Watch the TV.',`<p style="margin-top:24px">${g.k=='dial'?'Are you the Psychic?':'Are you the Speaker?'}<br><a href="index.html#peek" target="_blank" rel="noopener">Open Secret peek</a> and type the code from the TV.</p>`);
-  if(g.k=='texting')return wait('texting','Eyes up!','Thumb Race is played on the laptop. Cheer for your team!');
+  if(g.k=='texting')return texting(g,p,T);
   wait('lobby',"You're in!",`${esc(p.n)}, look at the TV. The next game starts soon.`);
 }
 function header(p,T){
@@ -222,6 +238,44 @@ function setupPad(u){
   $('#clr').onclick=()=>{e++;ink=[];cur=null;c.clearRect(0,0,cv.width,cv.height);tell({k:'clear',u,e})};
   $('#gt').onclick=()=>tell({k:'got',u});
   addEventListener('resize',size);size();
+}
+
+/* ---- Thumb Race ---- */
+const TIPS={abc:'Move around the letters with the arrows, and press OK to pick one.',t9:'Tap a number once, twice or more for each letter. Next moves on when two letters share a key.',t9p:'Press each number once per letter and the phone guesses the word. Next swaps the word. 0 is a space.',qw:'A normal keyboard. No autocorrect!'};
+function texting(g,p,T){
+  const inIt=(g.rc||[]).includes(me);
+  if(g.ph=='race'){
+    if(!inIt)return wait('tw'+g.u,'Eyes up!',`${g.n} race! Cheer for ${esc(T.n)}.`);
+    if(g.fin.includes(me)||mine.raced==g.u)return wait('tf'+g.u,'Done!',mine.time||'Look at the TV.');
+    return show('race'+g.u,`<div class="race"><div class="rt"><b>${esc(g.n)}</b><span class="clk" id="rclk" style="font-size:26px"></span><button id="rq">Stop</button></div><div class="rph" id="rph"></div><div class="lcd"><span id="lcd"></span></div><div id="kb"></div></div>`,()=>setupRace(g));
+  }
+  if(g.ph=='results'&&g.res&&g.res[me]){const [n,v]=g.res[me];return wait('tr'+g.u,n==1?'Fastest!':'Number '+n,`${v.toFixed(2)} letters per second.`)}
+  if(g.ph=='intro'&&inIt)return wait('ti'+g.dev,'Get ready!',`You're racing on the ${esc(g.n)}.`,`<p>${TIPS[g.dev]}</p>`);
+  wait('tx','Eyes up!',g.ph=='intro'&&g.rc?'Thumb Race is next. Cheer for your racer!':'Look at the TV.');
+}
+function setupRace(g){
+  const u=g.u,tx=g.tx,norm=s=>s.toLowerCase().replace(/[^a-z ]/g,'').replace(/\s+/g,' ').trim(),now=()=>Date.now()+skew-g.go,root=$('.race'),clk=$('#rclk');
+  let saved=null;try{saved=JSON.parse(store.get('race'))}catch(e){}
+  let text=saved&&saved[0]==u?String(saved[1]):'',on=false,over=false,sent=0,later=0;
+  const good=()=>{let k=0;while(k<tx.length&&text[k]===tx[k])k++;return k};
+  const paint=()=>{let o='';for(let k=0;k<tx.length;k++){const t=text[k],c=t===undefined?'todo':t===tx[k]?'ok':'bad';o+=`<span class="${c}">${g.br.includes(k)?' · ':tx[k]==' '&&c=='bad'?'_':esc(tx[k])}</span>`}$('#rph').innerHTML=`<div>${o}${text.length>tx.length?`<span class="bad">${'+'.repeat(Math.min(20,text.length-tx.length))}</span>`:''}</div>`};
+  const report=()=>{clearTimeout(later);later=0;if(over)return;sent=Date.now();out.drop(m=>m.k=='prog');tell({k:'prog',u,n:good()})};
+  const finish=d=>{if(over)return;over=true;clearTimeout(later);clearInterval(iv);const t=Math.round(now());mine.raced=u;mine.time=d?`You finished in ${(t/1000).toFixed(1)} seconds.`:`You got ${Math.round(good()/tx.length*100)}% done.`;out.drop(m=>m.k=='prog');tell({k:'fin',u,n:good(),d,t});buzz();if(root.isConnected)draw()};
+  /* Nothing on this screen needs to scroll or zoom, so every touch is handled here. */
+  root.addEventListener('touchstart',e=>{if(!e.target.closest('#rq'))e.preventDefault()},{passive:false});
+  root.addEventListener('gesturestart',e=>e.preventDefault());root.addEventListener('dblclick',e=>e.preventDefault());
+  XKeys.make($('#kb'),g.dev,text,t=>{if(!on||over)return;text=t;store.set('race',JSON.stringify([u,t]));paint();if(norm(t)===norm(tx))return finish(true);
+    if(Date.now()-sent>400)report();else if(!later)later=setTimeout(report,400)},h=>$('#lcd').innerHTML=h);
+  $$('#kb button').forEach(b=>b.disabled=true);$('#rph').innerHTML=`<div style="width:100%;text-align:center"><p>${TIPS[g.dev]}</p><div class="big" id="cd3"></div></div>`;
+  $('#rq').onclick=()=>finish(false);
+  const tick=()=>{
+    if(!root.isConnected){clearInterval(iv);clearTimeout(later);return}
+    const t=now()/1000;
+    if(t<0){const c=String(Math.ceil(-t)),e=$('#cd3');if(e.dataset.c!=c){e.dataset.c=c;e.innerHTML=knitHTML(c)}return}
+    if(!on){on=true;$$('#kb button').forEach(b=>b.disabled=false);paint();buzz()}
+    clk.textContent=Math.max(0,g.lim-t).toFixed(1);if(t>=g.lim)finish(false);
+  };
+  const iv=setInterval(tick,100);tick();
 }
 
 function clock(){$$('[data-end]').forEach(x=>{const e=+x.dataset.end;if(!e)return;const l=Math.max(0,Math.ceil((e-Date.now()-(skew||0))/1000)),picked=$('.opts.picked');x.textContent=l+(x.closest('.dk')&&$('.opts')?(l==1?' second':' seconds')+(picked?'. Locked in.':' left'):'')})}
