@@ -1,4 +1,5 @@
 // Plays Jingle Brains, Stocking Stuffers and Scribble Sleigh with one TV and several simulated phones.
+// BASE=https://... tests a published copy instead of these files.
 // RELAY=local runs its own relay (needs aedes and ws). Otherwise the real public relays are used.
 import http from 'node:http';import fs from 'node:fs';import path from 'node:path';import {createRequire} from 'node:module';
 const require=createRequire(process.env.MODULES?path.join(process.env.MODULES,'x.js'):import.meta.url);
@@ -14,7 +15,7 @@ if(process.env.RELAY=='local'){
   const s=http.createServer();new WebSocketServer({server:s}).on('connection',(w,q)=>broker.handle(createWebSocketStream(w),q));await new Promise(ok=>s.listen(8124,ok));
   relays=['ws://localhost:8124','ws://localhost:9/dead'];
 }
-const base='http://localhost:8123/',errs=[];
+const base=process.env.BASE||'http://localhost:8123/',errs=[];
 const check=(ok,what)=>{if(!ok)throw new Error('FAILED: '+what);console.log('ok  '+what)};
 const b=await chromium.launch();
 const ctx=async o=>{const c=await b.newContext(o);await c.route(/fonts\.(googleapis|gstatic)/,r=>r.abort());if(relays)await c.addInitScript(r=>{window.XNET_RELAYS=r},relays);await c.addInitScript(()=>sessionStorage.setItem('gift-opened','1'));
