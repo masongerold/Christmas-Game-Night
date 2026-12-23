@@ -1,0 +1,66 @@
+// Plays Jingle Brains, Stocking Stuffers and Scribble Sleigh with one TV and several simulated phones.
+// RELAY=local runs its own relay (needs aedes and ws). Otherwise the real public relays are used.
+import http from 'node:http';import fs from 'node:fs';import path from 'node:path';import {createRequire} from 'node:module';
+const require=createRequire(process.env.MODULES?path.join(process.env.MODULES,'x.js'):import.meta.url);
+const {chromium,devices}=require('playwright');
+const root=path.resolve(import.meta.dirname,'..'),N=+process.env.PHONES||6,shots=process.env.SHOTS;
+const types={'.html':'text/html','.js':'text/javascript'};
+const web=http.createServer((q,r)=>{const f=path.join(root,path.normalize(decodeURIComponent(new URL(q.url,'http://x').pathname)).replace(/\/$/,'/index.html'));
+  if(!f.startsWith(root)||!fs.existsSync(f)){r.writeHead(404).end();return}r.writeHead(200,{'content-type':types[path.extname(f)]||'text/plain'});r.end(fs.readFileSync(f))});
+await new Promise(ok=>web.listen(8123,ok));
+let relays=process.env.RELAYS?process.env.RELAYS.split(','):null;
+if(process.env.RELAY=='local'){
+  const {Aedes}=require('aedes'),{WebSocketServer,createWebSocketStream}=require('ws');const broker=await Aedes.createBroker();
+  const s=http.createServer();new WebSocketServer({server:s}).on('connection',(w,q)=>broker.handle(createWebSocketStream(w),q));await new Promise(ok=>s.listen(8124,ok));
+  relays=['ws://localhost:8124','ws://localhost:9/dead'];
+}
+const base='http://localhost:8123/',errs=[];
+const check=(ok,what)=>{if(!ok)throw new Error('FAILED: '+what);console.log('ok  '+what)};
+const b=await chromium.launch();
+const ctx=async o=>{const c=await b.newContext(o);await c.route(/fonts\.(googleapis|gstatic)/,r=>r.abort());if(relays)await c.addInitScript(r=>{window.XNET_RELAYS=r},relays);await c.addInitScript(()=>sessionStorage.setItem('gift-opened','1'));
+  const p=await c.newPage();p.setDefaultTimeout(30000);p.on('pageerror',e=>errs.push(e.message));return p};
+const snap=async(p,n)=>shots&&p.screenshot({path:`${shots}/${n}.png`});
+try{
+  const tv=await ctx({viewport:{width:1366,height:768}});
+  await tv.goto(base+'index.html#join');await tv.click('#pon');await tv.waitForSelector('.code');await tv.waitForFunction(()=>!document.querySelector('.note'));
+  const code=await tv.getAttribute('.code','aria-label');await tv.waitForSelector('.qr svg');
+  const ph=[];
+  for(let i=0;i<N;i++){const p=await ctx({...devices['iPhone 13'],defaultBrowserType:undefined});ph.push(p);await p.goto(base+'play.html#'+code);await p.fill('#nm','Guest '+(i+1));if(!i)await snap(p,'p-name');await p.click('.pri');await p.waitForSelector('[data-t]');if(!i)await snap(p,'p-team');await p.click(`[data-t="${i%3}"]`)}
+  await tv.waitForFunction(n=>document.querySelectorAll('.who-row').length==n&&document.querySelector('#joinChip').textContent.includes(n+' phone'),N);await snap(tv,'tv-join');
+  check(true,`${N} phones joined room ${code}`);
+  // trivia
+  await tv.evaluate(()=>location.hash='trivia');
+  for(const [i,p] of ph.entries()){await p.waitForSelector('[data-j]');await p.click(`[data-j="${i%3}"]`)}
+  await tv.waitForFunction(n=>document.querySelector('#phc').textContent.startsWith(`${n} of ${n} `),N);check(true,'every trivia answer reached the TV');await snap(ph[0],'p-trivia');
+  await tv.click('#trev');await ph[0].waitForSelector('.big');await snap(tv,'tv-trivia');await snap(ph[0],'p-trivia-result');
+  const right=await tv.$$eval('.opt',o=>o.findIndex(x=>x.classList.contains('right'))),on=await tv.$$eval('[data-tg]',b=>b.map(x=>x.getAttribute('aria-pressed')=='true'));
+  check(on.every((v,i)=>v==(i<3&&i==right)),'teams are marked right by their phones');
+  await tv.click('#taw');
+  // stuffers
+  await tv.evaluate(()=>location.hash='stuffers');let wrote=0;
+  await tv.waitForTimeout(1500);
+  for(const [i,p] of ph.entries()){await p.waitForSelector('#tx,#tk');if(await p.$('#tx')){await p.fill('#tx',`<b>Joke</b> ${i}`);if(!wrote)await snap(p,'p-write');await p.click('.pri');wrote++}else if(i==N-1)await snap(p,'p-writer-wait')}
+  check(wrote==3,'one writer per team');await tv.waitForFunction(()=>document.querySelector('#rev').textContent.includes('(3 in)'));await snap(tv,'tv-write');
+  await tv.click('#rev');for(const p of ph){await p.waitForSelector('[data-j]');await p.click('[data-j] >> nth=0')}
+  await tv.waitForFunction(n=>[...document.querySelectorAll('.votes b')].reduce((a,x)=>a+ +x.textContent,0)==n,N);check(true,'every vote was counted');await snap(tv,'tv-vote');await snap(ph[0],'p-vote');
+  check(await tv.$$eval('.ans .txt',a=>a.every(x=>x.textContent.startsWith('<b>'))),'answers are shown as plain text');
+  await tv.click('#who');await tv.waitForSelector('#next');
+  // scribble
+  await tv.evaluate(()=>location.hash='scribble');const d=ph[0];
+  await d.click('#cl');await d.waitForSelector('#go');await snap(d,'p-word');await snap(ph[1],'p-other');await d.click('#go');await d.waitForSelector('#pad');await tv.waitForSelector('#live');
+  const r=await d.locator('#pad').boundingBox();check(r.y+r.height<664,'the drawing area fits on the phone');
+  const line=async(pts)=>{await d.mouse.move(r.x+pts[0][0]*r.width,r.y+pts[0][1]*r.height);await d.mouse.down();for(const [x,y] of pts.slice(1))await d.mouse.move(r.x+x*r.width,r.y+y*r.height,{steps:12});await d.mouse.up()};
+  const circle=(x,y,q)=>Array.from({length:25},(_,i)=>[x+q*Math.cos(i/12*Math.PI),y+q*Math.sin(i/12*Math.PI)]);
+  await line([[.1,.1],[.9,.9]]);await d.click('#clr');await line(circle(.5,.68,.22));await line(circle(.5,.32,.14));await d.click('[data-pen="3"]');await line([[.5,.32],[.62,.36]]);
+  await tv.waitForTimeout(2500);await snap(d,'p-draw');await snap(tv,'tv-draw');
+  const ink=(p,s)=>p.$eval(s,c=>{const g=c.getContext('2d'),w=c.width,o=[];for(let y=0;y<40;y++)for(let x=0;x<40;x++)o.push(g.getImageData((x+.5)*w/40,(y+.5)*w/40,1,1).data[3]>128?1:0);return o});
+  const A=await ink(d,'#pad'),B=await ink(tv,'#live'),diff=A.filter((v,i)=>v!=B[i]).length;check(A.some(Boolean)&&diff<=12,`the TV drawing matches the phone (${diff} of 1600 points differ)`);
+  // a phone that reloads gets straight back in, and so does the TV
+  await ph[1].reload();await ph[1].waitForSelector('#hd:not([hidden])');check(true,'a reloaded phone rejoins by itself');
+  await d.click('#gt');await tv.waitForSelector('#snext');await d.waitForSelector('.mid .big');check(true,'the drawer can end the round');await snap(tv,'tv-draw-done');
+  await tv.reload();await tv.waitForFunction(n=>document.querySelector('#joinChip').textContent.includes(n+' phone'),N);check(true,'phones reconnect after the TV reloads');
+  // backup: no phones
+  await tv.evaluate(()=>location.hash='join');await tv.click('#poff');await tv.evaluate(()=>location.hash='trivia');await tv.waitForSelector('#trev');check(!(await tv.$('#phc'))&&(await tv.textContent('#app')).includes('fingers'),'with phones off, the TV version plays as before');
+  check(!errs.length,'no page errors '+errs.join(' | '));
+}catch(e){console.error(e.message.slice(0,600),errs);process.exitCode=1}
+await b.close();process.exit();

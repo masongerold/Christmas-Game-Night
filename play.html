@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<!-- The phone half of Christmas Game Night. The look comes from the look card at the top of index.html. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2b1145">
+<title>Game night: phone</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--dk:#2b1145;--pk:#d92b78;--pu:#5b2a86;--or:#c9470f;--bl:#1f4fa8;--y:#f7c71e;--lt:#fff6e6;--knit:none}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background-color:#0d8f8c;background-image:var(--knit);color:var(--lt);font:18px/1.45 Nunito,system-ui,sans-serif;touch-action:manipulation;overflow-x:clip;display:flex;flex-direction:column}
+h1,h2{margin:0 0 .3em;line-height:1.3;font-weight:900}h1{font-size:34px}h2{font-size:28px}p{margin:.4em 0}
+.kw{height:.95em;width:auto;vertical-align:-.1em;display:inline-block;overflow:visible}.ksp{display:inline-block;width:.4em}
+header{background-color:var(--tc,var(--dk));background-image:var(--knit);border-bottom:8px solid var(--dk);padding:calc(10px + env(safe-area-inset-top)) 16px 10px;display:flex;align-items:center;gap:12px;flex:none}
+header .me{flex:1;font-weight:900;line-height:1.2;overflow-wrap:anywhere}header .me small{display:block;font-size:14px;font-weight:800}
+header .pts{font-size:30px;color:var(--lt);flex:none}
+header button{min-height:44px;padding:4px 12px;font-size:15px;width:auto}
+#net{background:var(--y);color:var(--dk);font-weight:900;padding:8px 16px;flex:none}
+main{flex:1;display:flex;flex-direction:column}
+.band{padding:20px 16px;background-image:var(--knit)}
+.dk{background-color:var(--dk)}.pu{background-color:var(--pu)}
+.mid{flex:1;display:flex;flex-direction:column;justify-content:center;text-align:center;padding:24px 20px}
+button{font:inherit;font-weight:900;color:var(--lt);border:0;border-radius:5px;min-height:56px;width:100%;padding:12px 18px;background-color:rgba(43,17,69,.55);background-image:var(--knit);cursor:pointer;touch-action:manipulation}
+button:disabled{opacity:.45}
+.pri{background-color:var(--y);color:var(--dk);box-shadow:0 4px 0 rgba(0,0,0,.28);outline:2px dashed rgba(43,17,69,.4);outline-offset:-6px;font-size:21px}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+input,textarea{font:inherit;font-size:22px;font-weight:800;color:var(--lt);width:100%;border-radius:4px;background:rgba(43,17,69,.6);border:2px dashed rgba(255,246,230,.5);padding:14px;min-height:58px}
+textarea{resize:none}
+label{font-weight:900;display:block;margin-bottom:6px}
+.stack{display:grid;gap:14px}
+.q{font-size:23px;font-weight:900;line-height:1.3}
+.opts{flex:1;display:grid;grid-auto-rows:minmax(74px,1fr)}
+.opt{border-radius:0;display:flex;gap:16px;align-items:center;text-align:left;background-color:var(--oc);font-size:20px;padding:12px 16px;height:100%}
+.opt .kt{font-size:32px;color:var(--y);flex:none}.opt span:nth-child(2){flex:1;overflow-wrap:anywhere}
+.opt.on{box-shadow:inset 0 0 0 7px var(--y)}.opts.picked .opt:not(.on){opacity:.55}
+.opt i{font-style:normal;background:var(--y);color:var(--dk);padding:4px 10px;border-radius:4px;font-size:16px;flex:none}
+.big{font-size:44px;line-height:1.2}
+.clk{font-size:22px;font-weight:900;color:var(--y);min-height:1.4em}
+.word{font-size:32px;color:var(--y);line-height:1.2;overflow-wrap:anywhere}
+.top{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:10px 16px}
+#pad{display:block;margin:0 auto;background-color:var(--lt);background-image:var(--knit);touch-action:none;-webkit-user-select:none;user-select:none}
+.pens{display:flex;gap:10px;align-items:center;padding:12px 16px}
+.pen{width:46px;min-height:46px;height:46px;border-radius:50%;padding:0;background:var(--pc);border:3px solid rgba(255,246,230,.4);flex:none}.pen[aria-pressed=true]{border-color:var(--y);box-shadow:0 0 0 3px var(--y)}
+.pens .clr{min-height:46px;width:auto;margin-left:auto;padding:6px 16px}
+.teams button{background-color:var(--tc);border-radius:0;min-height:84px;text-align:left;font-size:22px}
+.teams small{display:block;font-size:15px;font-weight:800}
+a{color:var(--y);font-weight:900}
+body.drawing{overflow:hidden;position:fixed;inset:0;overscroll-behavior:none}
+</style>
+</head>
+<body>
+<header id="hd" hidden></header>
+<div id="net" role="status" hidden></div>
+<main id="app"><div class="mid"><h1 class="kt">Game Night</h1><p>Loading…</p></div></main>
+<noscript>This page needs JavaScript.</noscript>
+<script src="net.js"></script>
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+/* Stitch lettering, the same as index.html */
+const KB='0123456789abcdefghijklmnopqrstuv',KF={};
+'Aehhvhhh Buhhuhhu Cfgggggf Duhhhhhu Evgguggv Fvgguggg Gfggjhhf Hhhhvhhh I7222227 Khikokih Lggggggv Mhrllhhh Nhplljhh Oehhhhhe Ruhhukih Sfgge11u Tv444444 Uhhhhhhe Whhhllrh Yhha4444 0ehjlphe 4iiiv222 7v124444 9ehhf11e Puhhuggg Vhhhhha4 J72222ic Xhha4ahh Zv1248gv 14c4444e 2eh168gv 3u11e11u 5vgu11he 6egguhhe 8ehhehhe !4444404 Qehhhlid ?eh12404 .0000004 ,0000048 :0040040 -000e000 +044v440 \'4480000 /11248gg &cik8lid %pq248bj \u00b70004000 #aavavaa'.split(' ').forEach(g=>KF[g[0]]=[...g.slice(1)].map(k=>KB.indexOf(k)));
+const kwid=k=>k==' '||k=='I'?3:5;
+const stitchD=(x,y)=>`M${(x+.2).toFixed(1)} ${(y+.1).toFixed(1)}L${(x+.5).toFixed(1)} ${(y+.75).toFixed(2)}L${(x+.8).toFixed(1)} ${(y+.1).toFixed(1)}`;
+const bitsD=(rows,w,ox=0,oy=0)=>{let d='';rows.forEach((v,j)=>{for(let i=0;i<w;i++)if(v>>(w-1-i)&1)d+=stitchD(ox+i,oy+j)});return d};
+function knitPath(word){let d='',x=0;for(const k of word){d+=bitsD(KF[k],kwid(k),x,0);x+=kwid(k)+1}return{d,w:Math.max(1,x-1)}}
+const knitWord=w=>{const k=knitPath(w);return`<svg class="kw" viewBox="-.3 -.3 ${k.w+.6} 7.6" aria-hidden="true"><path d="${k.d}" fill="none" stroke="currentColor" stroke-width=".56" stroke-linecap="round" stroke-linejoin="round"/></svg>`};
+const canKnit=s=>[...s.toUpperCase()].every(k=>k==' '||KF[k]);
+const knitHTML=s=>s.toUpperCase().trim().replace(/\s+/g,' ').split(' ').map(knitWord).join('<span class="ksp"> </span>');
+{const tile=`<svg xmlns="http://www.w3.org/2000/svg" width="6" height="6"><path d="M0 0L3 4L6 0" stroke="rgba(0,0,0,.2)" stroke-width="1.1" fill="none"/><path d="M0 2L3 6L6 2" stroke="rgba(255,255,255,.12)" stroke-width="1.1" fill="none"/></svg>`;
+ document.documentElement.style.setProperty('--knit',`url("data:image/svg+xml,${encodeURIComponent(tile)}")`)}
+const kt=s=>canKnit(s)?`<span role="text" aria-label="${esc(s)}">${knitHTML(s)}</span>`:esc(s);
+
+const store={get(k){try{return localStorage.getItem('xgn-'+k)}catch(e){return null}},set(k,v){try{localStorage.setItem('xgn-'+k,v)}catch(e){}}};
+let me=store.get('id');if(!/^[0-9a-f]{16}$/.test(me||'')){me=XNet.id();store.set('id',me)}
+const OC=['#d92b78','#5b2a86','#c9470f','#1f4fa8'],PENS=['#2b1145','#d92b78','#1f4fa8','#c9470f','#5b2a86'];
+let code='',room=null,out=null,st=null,lastS=0,sid='',skew=null,up=0,opened=0,priv=null,shown='',picking=false,joining=0;
+const mine={ans:{},vote:{},text:{},edit:null};
+const tell=m=>out&&out.tell(m);
+
+/* ---- connection ---- */
+async function connect(c){
+  if(room){room.close();out.stop()}
+  room=out=st=priv=null;sid='';skew=null;up=0;lastS=0;code=XNet.cleanCode(c);opened=Date.now();
+  history.replaceState(null,'','#'+code);draw();
+  try{
+    const r=await XNet.open({code,role:'phone',onmsg,onstatus:n=>{if(n>up&&out)tell({k:'hi'});up=n;net()}});
+    room=r;out=XNet.reliable(r,me);tell({k:'hi'});
+  }catch(e){$('#net').hidden=false;$('#net').textContent="Couldn't load. Check your connection and refresh."}
+}
+function onmsg(m){
+  if(m.k=='ack'){out&&out.acked(m.a||[]);return}
+  if(m.k=='p'&&m.to==me){priv={u:m.u,w:m.w};draw();return}
+  if(m.k!='s'||!m.s)return;
+  if(m.sid!=sid){sid=m.sid;skew=null}
+  const d=m.now-Date.now();skew=skew==null?d:Math.max(skew,d);
+  const first=!st;st=m.s;lastS=Date.now();
+  if(st.pl[me])joining=0;else if(first&&store.get('room')==code&&store.get('name')&&!joining){joining=Date.now();tell({k:'join',n:store.get('name')})}
+  net();draw();
+}
+function net(){
+  const n=$('#net'),quiet=room&&Date.now()-(lastS||opened)>12000;
+  n.hidden=!quiet;if(quiet)n.textContent=!up?'Reconnecting… check your Wi-Fi or mobile data.':st?'Waiting for the TV…':"Can't find that game yet. Check the code on the TV.";
+}
+setInterval(()=>{if(out&&st&&st.pl[me]&&document.visibilityState=='visible')room.send({k:'here',f:me});net()},5000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='visible'&&room){room.wake();tell({k:'hi'});awake()}});
+const awake=()=>navigator.wakeLock?.request('screen').catch(()=>{});
+document.addEventListener('pointerdown',awake,{once:true});
+
+/* ---- screens: each gives a key, and the page is only rebuilt when the key changes ---- */
+function show(key,html,bind){
+  if(key===shown)return;shown=key;document.body.classList.toggle('drawing',key.startsWith('pad'));
+  pad=null;$('#app').innerHTML=html;scrollTo(0,0);if(bind)bind();clock();
+}
+const wait=(key,big,small,extra='')=>show(key,`<div class="mid"><div class="big">${kt(big)}</div><p style="font-size:21px;font-weight:800">${small}</p>${extra}</div>`);
+
+function draw(){
+  const p=st&&st.pl[me],T=p&&st.teams[p.t];header(p,T);
+  if(!code)return enterCode();
+  if(!st)return wait('find','Hello!','Finding the game…',`<p style="margin-top:20px"><button id="other" onclick="location.hash='';location.reload()">Use a different code</button></p>`);
+  if(!p)return joining&&Date.now()-joining<6000?wait('joining','Hello!','Joining…'):askName();
+  if(!T||picking)return pickTeam(p);
+  const g=st.g;
+  if(g.k=='trivia')return trivia(g,p,T);
+  if(g.k=='stuffers')return stuffers(g,p,T);
+  if(g.k=='scribble')return scribble(g,p,T);
+  if(g.k=='dial'||g.k=='reverse')return wait('peek-'+g.k,'Eyes up!','Watch the TV.',`<p style="margin-top:24px">${g.k=='dial'?'Are you the Psychic?':'Are you the Speaker?'}<br><a href="index.html#peek" target="_blank" rel="noopener">Open Secret peek</a> and type the code from the TV.</p>`);
+  if(g.k=='texting')return wait('texting','Eyes up!','Thumb Race is played on the laptop. Cheer for your team!');
+  wait('lobby',"You're in!",`${esc(p.n)}, look at the TV. The next game starts soon.`);
+}
+function header(p,T){
+  const h=$('#hd');if(!T){h.hidden=true;return}
+  const html=`<div class="me">${esc(p.n)}<small>${esc(T.n)}</small></div><button id="chg">Switch</button><div class="pts" aria-label="${T.s} points">${kt(String(T.s))}</div>`;
+  if(h.dataset.h!==html){h.dataset.h=html;h.innerHTML=html;$('#chg').setAttribute('aria-label','Switch team');$('#chg').onclick=()=>{picking=!picking;shown='';draw()}}
+  h.style.setProperty('--tc',T.c);h.hidden=false;
+}
+function enterCode(){
+  show('code',`<div class="band dk"><h1>${kt('Game Night')}</h1><p>Type the code from the TV.</p></div><form class="band stack"><div><label for="cd">Game code</label><input id="cd" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="8" style="font-size:32px;letter-spacing:.15em"></div><button class="pri">Find the game</button><p id="er" role="alert"></p></form>`,()=>{
+    $('form').onsubmit=e=>{e.preventDefault();const v=$('#cd').value;if(!XNet.goodCode(v)){$('#er').textContent=`The code is ${XNet.LEN} letters and numbers. It never uses O, 0, I, 1 or L.`;return}connect(v)}});
+}
+function askName(){
+  show('name',`<div class="band dk"><h1>${kt("You're here!")}</h1><p>What should we call you?</p></div><form class="band stack"><div><label for="nm">Your first name</label><input id="nm" maxlength="18" autocomplete="given-name" value="${esc(store.get('name')||'')}"></div><button class="pri">Join the party</button></form>`,()=>{
+    $('form').onsubmit=e=>{e.preventDefault();const n=$('#nm').value.trim();if(!n)return $('#nm').focus();store.set('name',n);store.set('room',code);joining=Date.now();tell({k:'join',n});draw();setTimeout(draw,6200)}});
+}
+function pickTeam(p){
+  const by=st.teams.map((t,i)=>Object.values(st.pl).filter(q=>q.t===i).map(q=>q.n));
+  show('team'+JSON.stringify([by,st.teams.map(t=>t.n)]),`<div class="band dk"><h2>${kt('Pick a team')}</h2></div><div class="teams">${st.teams.map((t,i)=>`<button style="--tc:${t.c}" data-t="${i}">${esc(t.n)}<small>${esc(by[i].join(', '))||'Nobody yet'}</small></button>`).join('')}</div>`,()=>{
+    $$('[data-t]').forEach(b=>b.onclick=()=>{const t=+b.dataset.t;tell({k:'team',t});st.pl[me].t=t;picking=false;store.set('room',code);draw()})});
+}
+
+/* ---- Jingle Brains ---- */
+function trivia(g,p,T){
+  if(g.ph=='ask'){
+    const a=mine.ans[g.u],late=g.end&&Date.now()+skew>g.end+500;
+    if(late&&a==null&&!g.ans.includes(me))return wait('late'+g.u,'Time!','Look at the TV for the answer.');
+    return show('q'+g.u+a+!!g.end,`<div class="band dk"><div class="q">${esc(g.q)}</div><div class="clk" data-end="${g.end||0}">${a==null?'':'Locked in. Tap another to change it.'}</div></div><div class="opts ${a==null?'':'picked'}">${g.o.map((o,j)=>`<button class="opt ${a==j?'on':''}" style="--oc:${OC[j]}" data-j="${j}" aria-pressed="${a==j}"><span class="kt">${knitHTML('ABCD'[j])}</span><span>${esc(o)}</span></button>`).join('')}</div>`,()=>{
+      $$('[data-j]').forEach(b=>b.onclick=()=>{const j=+b.dataset.j;if(g.end&&Date.now()+skew>g.end+500)return;mine.ans={[g.u]:j};out.drop(m=>m.k=='ans');tell({k:'ans',u:g.u,j});buzz();draw()})});
+  }
+  const got=g.got[me],ok=got===g.right,team=g.team[p.t];
+  wait('r'+g.u+ok+team,got==null?'No answer':ok?'Yes!':'Nope!',`The answer is ${esc(g.o[g.right])}.`,`<p>${team?`${esc(T.n)} got it. +1`:`${esc(T.n)} missed this one.`}</p>`);
+}
+
+/* ---- Stocking Stuffers ---- */
+function stuffers(g,p,T){
+  const u=g.u,qb=`<div class="band dk"><div class="q">${esc(g.q)}</div></div>`;
+  if(g.ph=='write'){
+    const w=g.w[p.t],done=g.done[p.t],nm=st.pl[w]&&st.pl[w].n;
+    if(w==me){
+      if(done&&mine.edit!==u)return show('wd'+u,`${qb}<div class="mid"><div class="big">${kt('Locked in!')}</div>${mine.text[u]?`<p class="q">“${esc(mine.text[u])}”</p>`:''}<p><button id="ed">Change it</button></p></div>`,()=>$('#ed').onclick=()=>{mine.edit=u;draw()});
+      return show('w'+u,`${qb}<form class="band stack"><div><label for="tx">You're writing for ${esc(T.n)}. Make it funny!</label><textarea id="tx" rows="3" maxlength="90">${esc(mine.text[u]||'')}</textarea></div><button class="pri">Lock it in</button></form>`,()=>{
+        const t=$('#tx');t.oninput=()=>mine.text[u]=t.value;t.onkeydown=e=>{if(e.key=='Enter'){e.preventDefault();$('form').requestSubmit()}};
+        $('form').onsubmit=e=>{e.preventDefault();const x=t.value.trim();if(!x)return t.focus();mine.text[u]=x;mine.edit=null;t.blur();tell({k:'write',u,x});st.g.done[p.t]=true;buzz();draw()}});
+    }
+    return show('ww'+u+done+nm,`${qb}<div class="mid"><p class="q">${done?`${esc(T.n)} is locked in.`:`${esc(nm||'Someone')} is writing for ${esc(T.n)}. Go whisper your best idea!`}</p><p><button id="tk">Let me write instead</button></p></div>`,()=>$('#tk').onclick=()=>{mine.edit=u;tell({k:'takeover',u})});
+  }
+  if(g.ph=='vote'){
+    const v=mine.vote[u]??g.voted[me];
+    return show('v'+u+'-'+v+'-'+g.own[p.t],`${qb}<div class="band pu"><b>${v==null?'Vote for your favorite':'Vote sent. Tap another to change it.'}</b></div><div class="opts ${v==null?'':'picked'}">${g.o.map((o,j)=>j==g.own[p.t]?'':`<button class="opt ${v===j?'on':''}" style="--oc:${OC[j%4]}" data-j="${j}" aria-pressed="${v===j}"><span class="kt">${knitHTML(String.fromCharCode(65+j))}</span><span>${esc(o)}</span></button>`).join('')}</div>`,()=>{
+      $$('[data-j]').forEach(b=>b.onclick=()=>{const j=+b.dataset.j;mine.vote={[u]:j};out.drop(m=>m.k=='vote');tell({k:'vote',u,j});buzz();draw()})});
+  }
+  wait('vr'+u+g.win.join(),'The winner',g.win.length?g.win.map(x=>`“${esc(x)}”`).join('<br>'):'Nobody voted!','<p>See who wrote it on the TV.</p>');
+}
+
+/* ---- Scribble Sleigh ---- */
+let pad=null;
+function scribble(g,p,T){
+  const D=st.teams[g.team],my=g.team===p.t,dn=st.pl[g.dr]&&st.pl[g.dr].n,u=g.u;
+  if(g.ph=='done')return wait('sd'+u,g.got?'Got it!':'Time!',`The word was <b>${esc(g.word)}</b>.`,!g.got&&!my?'<p>Can your team steal it?</p>':'');
+  if(g.dr==me){
+    const w=priv&&priv.u===u?priv.w:null;
+    if(!w)return wait('sw'+u,'Shhh!','Getting your secret word…');
+    if(g.ph=='ready')return show('sr'+u,`<div class="mid"><p>Keep your screen hidden. Your word is</p><div class="big" style="color:var(--y)">${kt(w)}</div><p>No letters, numbers or talking. ${esc(T.n)} has 60 seconds.</p></div><div class="band stack"><button class="pri" id="go">Start drawing</button><button id="nw">Different word</button><button id="un">Let someone else draw</button></div>`,()=>{
+      $('#go').onclick=()=>{tell({k:'go',u});$('#go').disabled=true;setTimeout(()=>{const b=$('#go');if(b)b.disabled=false},3000)};$('#nw').onclick=()=>tell({k:'word',u});$('#un').onclick=()=>tell({k:'unclaim'})});
+    return show('pad'+u,`<div class="top dk"><span class="word">${esc(w)}</span><span class="clk" data-end="${g.end}" style="font-size:32px"></span></div><canvas id="pad" aria-label="Draw here"></canvas><div class="pens">${PENS.map((c,i)=>`<button class="pen" style="--pc:${c}" data-pen="${i}" aria-label="Pen ${i+1}" aria-pressed="${!i}"></button>`).join('')}<button class="clr" id="clr">Clear</button></div><div class="band" style="padding-top:4px"><button class="pri" id="gt">They got it!</button></div>`,()=>setupPad(u));
+  }
+  if(g.ph=='drawing')return wait('sg'+u,my?'Guess!':'Shhh!',my?`${dn?esc(dn)+' is drawing. ':''}Look at the TV and shout it out.`:`${esc(D.n)} is guessing. If they miss, you can steal it.`,`<div class="clk" data-end="${g.end}" style="font-size:44px"></div>`);
+  if(my&&!dn)return show('sc'+u,`<div class="mid"><div class="big">${kt('Your turn!')}</div><p style="font-size:21px;font-weight:800">${esc(T.n)} needs one person to draw.</p></div><div class="band"><button class="pri" id="cl">I’ll draw</button></div>`,()=>$('#cl').onclick=()=>{tell({k:'claim',u});$('#cl').disabled=true;setTimeout(()=>{const b=$('#cl');if(b)b.disabled=false},3000)});
+  wait('sx'+u+dn,my?'Get ready!':'Eyes up!',dn?`${esc(dn)} is about to draw for ${esc(D.n)}.`:`${esc(D.n)} is picking someone to draw.`);
+}
+function setupPad(u){
+  const cv=$('#pad'),c=cv.getContext('2d');let ink=[],cur=null,sent=0,pen=0,e=0,last=0;
+  const seg=(k,g)=>{const p=g.p;c.strokeStyle=c.fillStyle=PENS[g.c];c.lineWidth=14*k;c.lineCap=c.lineJoin='round';c.beginPath();if(p.length<4){c.arc(p[0]*k,p[1]*k,7*k,0,7);c.fill();return}c.moveTo(p[0]*k,p[1]*k);for(let i=2;i<p.length;i+=2)c.lineTo(p[i]*k,p[i+1]*k);c.stroke()};
+  const size=()=>{if(!cv.isConnected)return removeEventListener('resize',size);const rest=[...$('#app').children].filter(x=>x!=cv).reduce((a,x)=>a+x.offsetHeight,0),w=Math.max(160,Math.min(innerWidth,innerHeight-$('#hd').offsetHeight-rest-6));
+    cv.style.width=cv.style.height=w+'px';const d=Math.min(2,devicePixelRatio||1);cv.width=cv.height=w*d;ink.forEach(g=>seg(cv.width/1000,g))};
+  const at=ev=>{const b=cv.getBoundingClientRect();return[ev.clientX-b.left,ev.clientY-b.top].map(v=>Math.max(0,Math.min(1000,Math.round(v/b.width*1000))))};
+  /* Each piece starts at the last point of the piece before it, so pieces can arrive in any order. */
+  const flush=()=>{if(!cur||sent&&cur.p.length<=sent)return;const p=cur.p.slice(Math.max(0,sent-2));sent=cur.p.length;last=performance.now();tell({k:'seg',u,e,c:cur.c,p})};
+  const end=()=>{flush();cur=null};
+  cv.onpointerdown=ev=>{if(cur)return;ev.preventDefault();cv.setPointerCapture(ev.pointerId);cur={c:pen,p:at(ev),id:ev.pointerId};sent=0;ink.push(cur);seg(cv.width/1000,cur);flush()};
+  cv.onpointermove=ev=>{if(!cur||ev.pointerId!=cur.id)return;const p=cur.p,n0=p.length;
+    for(const x of ev.getCoalescedEvents?.().length?ev.getCoalescedEvents():[ev]){const [a,b]=at(x);if(Math.hypot(a-p[p.length-2],b-p[p.length-1])>=4)p.push(a,b)}
+    if(p.length>n0)seg(cv.width/1000,{c:cur.c,p:p.slice(n0-2)});if(performance.now()-last>80)flush()};
+  cv.onpointerup=cv.onpointercancel=ev=>{if(cur&&ev.pointerId==cur.id)end()};
+  cv.addEventListener('touchmove',ev=>ev.preventDefault(),{passive:false});
+  $$('[data-pen]').forEach(b=>b.onclick=()=>{pen=+b.dataset.pen;$$('[data-pen]').forEach(x=>x.setAttribute('aria-pressed',x==b))});
+  $('#clr').onclick=()=>{e++;ink=[];cur=null;c.clearRect(0,0,cv.width,cv.height);tell({k:'clear',u,e})};
+  $('#gt').onclick=()=>tell({k:'got',u});
+  addEventListener('resize',size);size();
+}
+
+function clock(){$$('[data-end]').forEach(x=>{const e=+x.dataset.end;if(!e)return;const l=Math.max(0,Math.ceil((e-Date.now()-(skew||0))/1000)),picked=$('.opts.picked');x.textContent=l+(x.closest('.dk')&&$('.opts')?(l==1?' second':' seconds')+(picked?'. Locked in.':' left'):'')})}
+setInterval(()=>{clock();if(st&&st.g.k=='trivia'&&st.g.ph=='ask'&&st.g.end)draw()},250);
+const buzz=()=>navigator.vibrate&&navigator.vibrate(25);
+
+addEventListener('hashchange',()=>{const c=XNet.cleanCode(location.hash.slice(1));if(XNet.goodCode(c)&&c!=code)connect(c)});
+if(!(window.crypto&&crypto.subtle))$('#app').innerHTML='<div class="mid"><p class="q">This browser is too old to join. Watch along on the TV!</p></div>';
+else if(XNet.goodCode(location.hash.slice(1)))connect(location.hash.slice(1));else draw();
+</script>
+</body>
+</html>
