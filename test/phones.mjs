@@ -29,6 +29,10 @@ try{
   for(let i=0;i<N;i++){const p=await ctx({...devices['iPhone 13'],defaultBrowserType:undefined});ph.push(p);await p.goto(base+'play.html#'+code);await p.fill('#nm','Guest '+(i+1));if(!i)await snap(p,'p-name');await p.click('.pri');await p.waitForSelector('[data-t]');if(!i)await snap(p,'p-team');await p.click(`[data-t="${i%3}"]`)}
   await tv.waitForFunction(n=>document.querySelectorAll('.who-row').length==n&&document.querySelector('#joinChip').textContent.includes(n+' phone'),N);await snap(tv,'tv-join');
   check(true,`${N} phones joined room ${code}`);
+  const snow=p=>p.evaluate(()=>{const c=document.querySelector('#snow');return!!c&&!c.hidden});
+  check(await snow(tv)&&await snow(ph[0]),'it snows on the join screen and in the lobby');await snap(ph[0],'p-lobby');
+  check(await tv.evaluate(()=>{const q=document.querySelector('.qr'),s=document.querySelector('#snow');return+getComputedStyle(q).zIndex>+getComputedStyle(s).zIndex}),'snow stays off the join code');
+  await tv.evaluate(()=>location.hash='home');await tv.waitForTimeout(300);await snap(tv,'tv-home');await tv.evaluate(()=>location.hash='teams');await tv.click('#crown');await tv.waitForTimeout(3000);await snap(tv,'tv-crown');await tv.click('[data-close]');
   // trivia
   await tv.evaluate(()=>location.hash='trivia');
   for(const [i,p] of ph.entries()){await p.waitForSelector('[data-j]');await p.click(`[data-j="${i%3}"]`)}
@@ -36,7 +40,7 @@ try{
   await tv.click('#trev');await ph[0].waitForSelector('.big');await snap(tv,'tv-trivia');await snap(ph[0],'p-trivia-result');
   const right=await tv.$$eval('.opt',o=>o.findIndex(x=>x.classList.contains('right'))),on=await tv.$$eval('[data-tg]',b=>b.map(x=>x.getAttribute('aria-pressed')=='true'));
   check(on.every((v,i)=>v==(i<3&&i==right)),'teams are marked right by their phones');
-  await tv.click('#taw');
+  await tv.click('#taw');check(!await snow(tv)&&!await snow(ph[0]),'no snow during a game');
   // stuffers
   await tv.evaluate(()=>location.hash='stuffers');let wrote=0;
   await tv.waitForTimeout(1500);
