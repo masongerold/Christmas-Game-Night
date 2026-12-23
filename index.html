@@ -22,14 +22,14 @@ Never:     Plain rounded cards, the old evergreen and gold, or tiny knitted text
 <style>
 :root{color-scheme:dark;--bg:#0c3527;--bg2:#124432;--bg3:#185a42;--ink:#fff8ec;--mute:#bfd6c9;--red:#e0313f;--gold:#f6c453;--goldd:#c99a22;--line:rgba(255,248,236,.14)}
 *{box-sizing:border-box;min-width:0}
-html{scroll-padding-top:72px}
+html{scroll-padding-top:72px;touch-action:manipulation}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
 h1,h2,h3{font-family:"Lilita One",Nunito,sans-serif;font-weight:400;line-height:1.05;margin:0}
 h1{font-size:clamp(32px,5vw,52px)}h2{font-size:clamp(28px,4vw,44px)}h3{font-size:clamp(20px,2.4vw,26px)}
 p{margin:.4em 0}
 a{color:var(--gold)}
 button,select,input,textarea{font:inherit;color:inherit}
-button{cursor:pointer;border:0;border-radius:14px;min-height:44px;padding:10px 18px;background:rgba(255,248,236,.1);font-weight:800}
+button{touch-action:manipulation;cursor:pointer;border:0;border-radius:14px;min-height:44px;padding:10px 18px;background:rgba(255,248,236,.1);font-weight:800}
 button:hover{background:rgba(255,248,236,.18)}
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 button:disabled{opacity:.4;cursor:not-allowed}
@@ -281,6 +281,12 @@ body.tvmode .bleed{margin-inline:-20px}body.tvmode .gband,body.tvmode .ribband,b
 @media(max-width:600px){.opts{grid-template-columns:1fr}.opt{padding:14px 16px;min-height:72px}.opt .kt{font-size:30px}.opt .fing{display:none}}
 
 /* phones */
+.lanes{display:grid;margin-top:14px}
+.lane{position:relative;padding:14px max(20px,calc(50vw - 600px));background-color:var(--dk);background-image:var(--knit);display:flex;justify-content:space-between;gap:16px;font-size:24px;font-weight:900;overflow:hidden;box-shadow:inset 0 -4px 0 rgba(0,0,0,.18)}
+.lane i{position:absolute;inset:0 auto 0 0;width:0;background-color:var(--tc);background-image:var(--knit);transition:width .3s linear}
+.lane span{position:relative}
+body.tvmode .lane{padding-inline:24px}
+.lanes.many{grid-template-columns:1fr 1fr}.lanes.many .lane{font-size:18px;padding:9px 24px}
 .joinchip{flex:none;display:flex;gap:8px;align-items:center;background:var(--lt);color:var(--dk);text-decoration:none;font-weight:900;padding:8px 12px;border-radius:4px;font-size:17px;white-space:nowrap}
 .joinchip[hidden]{display:none}.joinchip b{letter-spacing:.08em}
 .joinband{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px 40px;align-items:center;padding:26px max(20px,calc(50vw - 600px));background-color:var(--pu);background-image:var(--knit)}
@@ -720,38 +726,73 @@ function dialView(){
 /* ---- Thumb Race ---- */
 const DEV={abc:{n:'TV remote',d:'Arrow keys move around an A to Z grid. Press Enter to pick each letter.',lim:180},t9:{n:'Brick phone',d:'Old keypad: tap a number key once, twice or three times for each letter.',lim:150},t9p:{n:'Smart phone T9',d:'Predictive T9: press each number key once per letter and the phone guesses the word. Next swaps to another word on the same keys.',lim:120},qw:{n:'Full keyboard',d:'A normal keyboard. The easy one.',lim:60}};
 const ROUNDS=[{dev:'abc'},{dev:'t9'},{dev:'t9p'},{dev:'qw'}];
-const X={phase:'intro',r:0,names:{},turns:[],i:0,typed:'',t0:0,awarded:{},used:[],on:{abc:true,t9:true,t9p:true,qw:true}};
+const X={onPhones:true,all:false,pick:{},u:'',go:0,phase:'intro',r:0,names:{},turns:[],i:0,typed:'',t0:0,awarded:{},used:[],on:{abc:true,t9:true,t9p:true,qw:true}};
 const AR=()=>ROUNDS.filter(r=>X.on[r.dev]);
 let T9W=null;const T9K={a:2,b:2,c:2,d:3,e:3,f:3,g:4,h:4,i:4,j:5,k:5,l:5,m:6,n:6,o:6,p:7,q:7,r:7,s:7,t:8,u:8,v:8,w:9,x:9,y:9,z:9};
 const seqOf=w=>[...w].map(c=>T9K[c]).join('');
 function t9Cands(seq){if(!T9W){T9W={list:document.getElementById('t9words').textContent.trim().split(' '),ex:{}};T9W.list.forEach(w=>{const q=seqOf(w);(T9W.ex[q]=T9W.ex[q]||[]).push(w)})}
   if(!seq)return[];if(T9W.ex[seq])return T9W.ex[seq];const out=[];for(const w of T9W.list){if(w.length>seq.length&&seqOf(w.slice(0,seq.length))===seq){const pre=w.slice(0,seq.length);if(!out.includes(pre))out.push(pre);if(out.length>4)break}}return out.length?out:[seq.split('').map(d=>'abcdefghijklmnopqrstuvwxyz'[[...'abcdefghijklmnopqrstuvwxyz'].findIndex(c=>T9K[c]==d)]).join('')]}
+/* Keys act the moment a finger lands. Cancelling the touch is what stops iPhones zooming on fast taps. */
+function tapKeys(els,fn){els.forEach(b=>{b.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});b.onpointerdown=e=>{if(e.button)return;fn(b)};b.onclick=e=>{if(e.detail===0)fn(b)}})}
 const norm=s=>s.toLowerCase().replace(/[^a-z ]/g,'').replace(/\s+/g,' ').trim();
 const prefixLen=(t,p)=>{t=t.toLowerCase();let k=0;while(k<t.length&&k<p.length&&t[k]===p[k])k++;return k};
 function textView(){
   const el=$('#app');let raf=0,keyH=null,pend=null,pendTo=0,cur9={r:0,c:0},iv=0;
   const stopKeys=()=>{keyH&&removeEventListener('keydown',keyH);keyH=null;cancelAnimationFrame(raf);clearTimeout(pendTo);clearInterval(iv)};
-  const draw=()=>{stopKeys();({intro,ready,typing:typingV,results,final})[X.phase]()};
+  const draw=()=>{stopKeys();({intro,ready,typing:typingV,race,results,final})[X.phase]()};redraw=()=>{if(X.phase=='intro'&&!/^(INPUT|SELECT)$/.test(document.activeElement.tagName)||X.phase=='race')draw()};X.end=raceEnd;
   const R0=()=>AR()[Math.min(X.r,AR().length-1)],dv=()=>DEV[R0().dev];
   const roundTabs=()=>`<div class="tabs">${AR().map((r,i)=>`<button data-round="${i}" class="${i==X.r?'on':''}">Round ${i+1}: ${DEV[r.dev].n}</button>`).join('')}</div>`;
   const bindTabs=()=>$$('[data-round]').forEach(b=>b.onclick=()=>{X.r=+b.dataset.round;X.phase='intro';draw()});
+  const byPhone=()=>X.onPhones&&phonesOn();
   function intro(){
     const d=dv();
-    el.innerHTML=`<h2>Thumb Race</h2><p class="mute">One keyboard per round: the TV remote, the old brick phone (tap a key up to four times per letter), the same phone with predictive T9, then a full keyboard. Each team sends one typist per round. Everyone types a short passage of two or three sentences. Whoever types the most letters per second gets 3 points, then 2, then 1.</p>${roundTabs()}
+    el.innerHTML=`<h2>Thumb Race</h2><p class="mute">One keyboard per round: the TV remote, the old brick phone (tap a key up to four times per letter), the same phone with predictive T9, then a full keyboard. ${byPhone()?'Racers type on their own phones, all at the same time.':'Each team sends one typist per round.'} Everyone types a short passage of two or three sentences. Whoever types the most letters per second gets 3 points, then 2, then 1.</p>${roundTabs()}
     <div class="grid g2"><div class="card"><p class="mute">Round ${X.r+1} of ${AR().length}</p><h2 style="color:var(--gold)">${d.n}</h2><p>${d.d}</p><p class="mute small">Time limit ${d.lim} seconds. Anyone who runs out of time is ranked by how far they got.</p>
       <details style="margin-top:8px"><summary class="small">Choose which rounds to play</summary><div class="row" style="margin-top:8px">${ROUNDS.map(r=>`<label class="row small"><input type="checkbox" data-on="${r.dev}" ${X.on[r.dev]?'checked':''} style="width:22px;min-height:22px"> ${DEV[r.dev].n}</label>`).join('')}</div></details>
+      ${phonesOn()?`<div class="row" style="margin-top:14px"><label class="row"><input type="checkbox" id="xph" ${X.onPhones?'checked':''} style="width:24px;min-height:24px"> <b>Type on phones</b></label>${byPhone()?`<label class="row"><input type="checkbox" id="xall" ${X.all?'checked':''} style="width:24px;min-height:24px"> <b>Everyone races</b></label>`:''}</div>`:''}
       <h3 style="margin-top:16px">Who's typing for each team?</h3>
-      ${S.teams.map((t,i)=>`<div class="row" style="margin-top:10px"><span class="swatch" style="background:${t.c}"></span><b style="min-width:9em">${esc(t.n)}</b><input id="nm${i}" placeholder="Typist's name" value="${esc(X.names[R0().dev+'-'+i]||'')}" style="flex:1"></div>`).join('')}
+      ${byPhone()?S.teams.map((t,i)=>{const m=teamPhones(i),w=racerFor(i);return`<div class="row" style="margin-top:10px"><span class="swatch" style="background:${t.c}"></span><b style="min-width:9em">${esc(t.n)}</b>${!m.length?'<span class="mute">No phones on this team, so they sit out</span>':X.all?`<span>${m.map(([,p])=>esc(p.n)).join(', ')}</span>`:`<select data-rc="${i}" aria-label="Racer for ${esc(t.n)}" style="flex:1">${m.map(([id,p])=>`<option value="${id}"${id==w?' selected':''}>${esc(p.n)}</option>`).join('')}</select>`}</div>`}).join('')+(X.all?'<p class="mute small">Each team is ranked by the average speed of its phones.</p>':''):
+      S.teams.map((t,i)=>`<div class="row" style="margin-top:10px"><span class="swatch" style="background:${t.c}"></span><b style="min-width:9em">${esc(t.n)}</b><input id="nm${i}" placeholder="Typist's name" value="${esc(X.names[R0().dev+'-'+i]||'')}" style="flex:1"></div>`).join('')}
       <div class="row" style="margin-top:16px"><button class="pri big" id="startR">Start round ${X.r+1}</button></div></div>
       <div class="card"><h3>Fastest thumbs tonight</h3>${board()}</div></div>`;
     bindTabs();
     $$('[data-on]').forEach(c=>c.onchange=()=>{const k=c.dataset.on;if(!c.checked&&AR().length<=1){c.checked=true;return}const cur=R0().dev;X.on[k]=c.checked;const j=AR().findIndex(r=>r.dev==cur);X.r=j<0?0:j;intro()});
-    S.teams.forEach((t,i)=>$('#nm'+i).oninput=e=>X.names[R0().dev+'-'+i]=e.target.value.slice(0,24));
+    if($('#xph'))$('#xph').onchange=e=>{X.onPhones=e.target.checked;intro()};if($('#xall'))$('#xall').onchange=e=>{X.all=e.target.checked;intro()};
+    $$('[data-rc]').forEach(c=>c.onchange=()=>{X.pick[R0().dev+'-'+c.dataset.rc]=c.value;c.blur()});
+    if(!byPhone())S.teams.forEach((t,i)=>$('#nm'+i).oninput=e=>X.names[R0().dev+'-'+i]=e.target.value.slice(0,24));
     $('#startR').onclick=()=>{
+      if(byPhone())return raceStart();
       let av=shuffle(PASSAGES.filter(p=>!X.used.includes(p.join(' '))));if(av.length<S.teams.length){X.used=[];av=shuffle(PASSAGES)}
       X.turns=S.teams.map((t,i)=>{const ps=av[i%av.length],nm=(X.names[R0().dev+'-'+i]||'').trim();X.used.push(ps.join(' '));let k=0;const br=ps.slice(0,-1).map(x=>(k+=x.length+1)-1);return{team:i,n:nm||t.n,named:!!nm,ph:ps.join(' '),br,time:null,got:0,rate:0}});
       X.i=0;X.phase='ready';draw();
     };
+  }
+  /* Everyone gets the same passage, because they all start together. */
+  function raceStart(){
+    let av=PASSAGES.filter(p=>!X.used.includes(p.join(' ')));if(!av.length){X.used=[];av=PASSAGES}
+    const ps=pick(av),ph=ps.join(' ');X.used.push(ph);let k=0;const br=ps.slice(0,-1).map(x=>(k+=x.length+1)-1);
+    X.turns=raceIds().map(id=>({pid:id,team:S.pl[id].t,n:S.pl[id].n,named:true,ph,br,time:null,got:0,rate:0,fin:false}));
+    X.u=XNet.id();X.go=Date.now()+5000;X.phase='race';draw();scrollTo(0,0);
+  }
+  function race(){
+    const h=X.turns[0],lim=dv().lim;let was=false;
+    el.innerHTML=`<div class="row" style="justify-content:space-between"><h2>${dv().n}</h2><div class="timer" id="tm"></div></div>
+    <div class="qband bleed"><div class="q" id="rph">Racers, look at your phones!</div></div>
+    <div class="lanes bleed ${X.turns.length>8?'many':''}">${X.turns.map((h,i)=>`<div class="lane" style="--tc:${(S.teams[h.team]||S.teams[0]).c}"><i id="ln${i}"></i><span>${esc(h.n)}</span><span id="lt${i}"></span></div>`).join('')}</div>
+    <div class="row" style="justify-content:center;margin-top:16px"><button id="rstop">Stop the race</button></div>`;
+    $('#rstop').onclick=()=>raceEnd();
+    const tick=()=>{
+      const t=(Date.now()-X.go)/1000,tm=$('#tm');if(!tm)return;
+      const c=t<0?String(Math.ceil(-t)):Math.max(0,lim-t).toFixed(1);if(tm.textContent!=c)tm.textContent=c;
+      if(t>=0&&!was){was=true;$('#rph').textContent=h.ph.split('').map((c,k)=>h.br.includes(k)?' · ':c).join('')}
+      X.turns.forEach((h,i)=>{const w=Math.round(h.got/h.ph.length*100)+'%',l=h.time!=null?h.time.toFixed(1)+' seconds':h.fin?w+' done':w;if($('#lt'+i).textContent!=l){$('#lt'+i).textContent=l;$('#ln'+i).style.width=w}});
+      if(X.turns.every(h=>h.fin)||t>lim+3){raceEnd();return}
+    };tick();iv=setInterval(tick,100);
+  }
+  function raceEnd(){
+    if(X.phase!='race')return;stopKeys();S.lb=S.lb||[];
+    X.turns.forEach(h=>{h.fin=true;if(h.time!=null){h.got=h.ph.length;h.rate=h.ph.length/h.time;S.lb.push({n:h.n,dev:R0().dev,cps:norm(h.ph).length/h.time})}else h.rate=h.got/dv().lim});
+    if(S.lb.length>60)S.lb.splice(0,S.lb.length-60);save();X.phase='results';setTimeout(()=>view=='texting'&&X.phase=='results'&&draw(),900);
   }
   function board(){
     const lb=[...(S.lb||[])].filter(r=>DEV[r.dev]).sort((a,b)=>b.cps-a.cps).slice(0,8);
@@ -797,7 +838,7 @@ function textView(){
         else if(k=='del'){if(seq){seq=seq.slice(0,-1);ci=0}else C=C.slice(0,-1)}
         sync();upd();
       };
-      box.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>press(b.dataset.k));
+      tapKeys(box.querySelectorAll('[data-k]'),b=>press(b.dataset.k));
       keyH=e=>{if(e.target.closest&&e.target.closest('input,textarea'))return;let k=null;if(/^[0-9]$/.test(e.key))k=e.key;else if(e.key=='Backspace')k='del';else if(e.key=='*'||e.key=='ArrowDown'||e.key=='Tab'||e.key=='#')k='*';if(k){e.preventDefault();press(k)}};
       addEventListener('keydown',keyH);sync();
     }else if(dev=='t9'){
@@ -815,7 +856,7 @@ function textView(){
         else if(k=='#'){pend=null}
         lcd();upd();
       };
-      box.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>press(b.dataset.k));
+      tapKeys(box.querySelectorAll('[data-k]'),b=>press(b.dataset.k));
       keyH=e=>{if(e.target.closest&&e.target.closest('input,textarea'))return;let k=null;if(/^[0-9]$/.test(e.key))k=e.key;else if(e.key=='Backspace')k='del';else if(e.key=='#'||e.key=='ArrowRight'||e.key=='Enter')k='#';if(k){e.preventDefault();press(k)}};
       addEventListener('keydown',keyH);lcd();
     }else{
@@ -829,7 +870,7 @@ function textView(){
         if(d=='ok'){const g=G[cur9.r*7+cur9.c];if(g=='⌫')X.typed=X.typed.slice(0,-1);else X.typed+=g=='␣'?' ':g.toLowerCase()}
         rend();if(d=='ok')upd();
       };
-      box.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>mv(b.dataset.d));
+      tapKeys(box.querySelectorAll('[data-d]'),b=>mv(b.dataset.d));
       keyH=e=>{const m={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',Enter:'ok',' ':'ok'}[e.key];if(m){e.preventDefault();mv(m)}};
       addEventListener('keydown',keyH);rend();
     }
@@ -848,10 +889,10 @@ function textView(){
   const res=h=>`${h.rate.toFixed(2)} letters/s <span class="small mute">${h.time!=null?h.time.toFixed(1)+'s':Math.round(h.got/h.ph.length*100)+'% done'}</span>`;
   function results(){
     const rk=ranked(),done=X.awarded[R0().dev];
-    el.innerHTML=`<h2>Round ${X.r+1} results · ${dv().n}</h2>${roundTabs()}<div class="card"><div class="lb">${rk.map((h,i)=>{const tm=S.teams[h.team]||S.teams[0];return`<div style="border-left:8px solid ${tm.c}"><span class="rank">${i+1}</span><span><b>${esc(h.n)}</b> <span class="small mute">${h.named?'· '+esc(tm.n)+' ':''}· “${esc(h.ph)}”</span></span><b>${res(h)}</b></div>`}).join('')}</div>
+    el.innerHTML=`<h2>Round ${X.r+1} results · ${dv().n}</h2>${roundTabs()}<div class="card"><div class="lb">${rk.map((h,i)=>{const tm=S.teams[h.team]||S.teams[0];return`<div style="border-left:8px solid ${tm.c}"><span class="rank">${i+1}</span><span><b>${esc(h.n)}</b> <span class="small mute">${h.named?'· '+esc(tm.n)+' ':''}${h.pid?'':`· “${esc(h.ph)}”`}</span></span><b>${res(h)}</b></div>`}).join('')}</div>${teamRates().length<X.turns.length?`<h3 style="margin-top:16px">Team averages</h3><p style="font-size:20px;font-weight:900">${teamRates().map((t,i)=>`${i+1}. ${esc((S.teams[t.team]||S.teams[0]).n)} ${t.rate.toFixed(2)}/s`).join(' &nbsp; ')}</p>`:''}
     <div class="row" style="margin-top:16px"><button class="pri big" id="aw" ${done?'disabled':''}>${done?'Points awarded':'Award 3, 2, 1 points'}</button>${X.r<AR().length-1?`<button class="big" id="nextR">On to round ${X.r+2}: ${DEV[AR()[X.r+1].dev].n} →</button>`:`<button class="big" id="fin">See the final results →</button>`}<button id="redo">Replay this round</button></div></div>`;
     bindTabs();
-    $('#aw').onclick=()=>{if(X.awarded[R0().dev])return;X.awarded[R0().dev]=X.turns.map(h=>({...h}));rk.forEach((h,i)=>{if(i<3&&(h.time!=null||h.got>0))setTimeout(()=>award(h.team,3-i,'Thumb Race'),i*900)});results()};
+    $('#aw').onclick=()=>{if(X.awarded[R0().dev])return;X.awarded[R0().dev]=X.turns.map(h=>({...h}));teamRates().forEach((h,i)=>{if(i<3&&h.rate>0)setTimeout(()=>award(h.team,3-i,'Thumb Race'),i*900)});results()};
     const nr=$('#nextR');if(nr)nr.onclick=()=>{X.r++;X.phase='intro';draw()};
     const fn=$('#fin');if(fn)fn.onclick=()=>{X.phase='final';draw()};
     $('#redo').onclick=()=>{X.phase='intro';draw()};
@@ -1046,6 +1087,16 @@ function inkAll(){
   cv.width=cv.height=w;const c=cv.getContext('2d');SC.ink.forEach(g=>inkSeg(c,w/1000,g));
 }
 
+/* thumb race: everyone types at once, and each phone times itself */
+const teamPhones=i=>phonesLive().filter(([,p])=>p.t==i);
+function racerFor(i){
+  const m=teamPhones(i).map(([id])=>id),d=(AR()[X.r]||AR()[0]).dev+'-'+i;
+  return m.includes(X.pick[d])?X.pick[d]:m.length?m[X.r%m.length]:null;
+}
+const raceIds=()=>X.all?phonesLive().map(([id])=>id):S.teams.map((t,i)=>racerFor(i)).filter(Boolean);
+const racer=id=>view=='texting'&&X.phase=='race'?X.turns.find(h=>h.pid==id&&!h.fin):null;
+const teamRates=()=>{const g={};X.turns.forEach(h=>(g[h.team]=g[h.team]||[]).push(h.rate));return Object.entries(g).map(([t,a])=>({team:+t,rate:a.reduce((x,y)=>x+y,0)/a.length})).sort((a,b)=>b.rate-a.rate)};
+
 function phoneState(){
   let g={k:view};
   if(view=='trivia'&&TQ.deck.length){
@@ -1063,6 +1114,12 @@ function phoneState(){
     if(SC.phase=='drawing')g.end=Math.round(performance.timeOrigin+SC.t0+SC.lim*1000);
     if(SC.phase=='done'){g.got=SC.res.got;g.word=codeWord(SC.code)}
   }
+  else if(view=='texting'){
+    const dev=(AR()[X.r]||AR()[0]).dev;g={k:'texting',ph:X.phase,dev,n:DEV[dev].n};
+    if(X.phase=='intro'&&X.onPhones)g.rc=raceIds();
+    if(X.phase=='race'){const h=X.turns[0];Object.assign(g,{u:X.u,go:X.go,lim:DEV[dev].lim,tx:h.ph,br:h.br,rc:X.turns.map(h=>h.pid),fin:X.turns.filter(h=>h.fin).map(h=>h.pid)})}
+    if(X.phase=='results'&&X.turns.some(h=>h.pid)){g.u=X.u;g.res=Object.fromEntries([...X.turns].sort((a,b)=>b.rate-a.rate).map((h,i)=>[h.pid,[i+1,+h.rate.toFixed(2)]]))}
+  }
   return{teams:S.teams.map(t=>({n:t.n,c:t.c,s:t.s})),pl:Object.fromEntries(players().map(([id,p])=>[id,{n:p.n,t:p.t}])),g};
 }
 function phonesTick(){
@@ -1073,7 +1130,7 @@ function phonesTick(){
   const pv=view=='scribble'&&SC.phase!='done'&&drawerName()?{to:SC.dr,u:SC.code,w:codeWord(SC.code)}:null,pj=JSON.stringify(pv);
   if(pv&&(pj!=P.priv||beat))P.room.send({k:'p',...pv});P.priv=pj;
   const on=phonesLive().map(([id])=>id).join();if(on!=P.on){P.on=on;phonesChip();
-    if(view=='join')redraw&&redraw();else if(view=='trivia'&&TQ.phase=='ask'&&!!$('#phc')!=phonesOn())redraw&&redraw();else if(view=='stuffers'&&Q.phase=='write')redraw&&redraw()}
+    if(view=='join')redraw&&redraw();else if(view=='trivia'&&TQ.phase=='ask'&&!!$('#phc')!=phonesOn())redraw&&redraw();else if(view=='stuffers'&&Q.phase=='write'||view=='texting'&&X.phase=='intro')redraw&&redraw()}
   const c=$('#phc');if(c&&c.textContent!=answeredText())c.textContent=answeredText();
 }
 function phonesChip(){
@@ -1115,6 +1172,12 @@ const DO={
     const g={c:m.c,p:m.p};SC.ink.push(g);const cv=$('#live');if(cv)inkSeg(cv.getContext('2d'),cv.width/1000,g);
   },
   clear(id,p,m){if(view=='scribble'&&SC.phase=='drawing'&&SC.dr==id&&m.u===SC.code&&m.e>SC.e){SC.e=m.e;SC.ink=[];inkAll()}},
+  prog(id,p,m){const h=racer(id);if(h&&m.u===X.u&&Number.isInteger(m.n))h.got=Math.max(0,Math.min(h.ph.length,m.n))},
+  fin(id,p,m){
+    const h=racer(id);if(!h||m.u!==X.u||!Number.isInteger(m.n))return;
+    h.got=Math.max(0,Math.min(h.ph.length,m.n));h.fin=true;
+    if(m.d&&Number.isFinite(m.t)){h.got=h.ph.length;h.time=Math.max(h.ph.length/25,Math.min(m.t/1000,(Date.now()-X.go)/1000+.5))}
+  },
   hi(){P.lastT=0}
 };
 function phoneMsg(m,ch){
@@ -1151,7 +1214,7 @@ function joinView(){
     if(!P.room){
       el.innerHTML=`<h2>Play with phones</h2><p style="font-size:19px;max-width:36em">Guests scan a code with their camera and play on their own phones. No app and no account. Do this on the party laptop, because this screen becomes the TV.</p>
       <div class="row" style="margin-top:18px"><button class="pri big" id="pon">${P.opening?'Starting':'Start phones'}</button>${S.room&&Object.keys(S.pl||{}).length?'<button id="pnew">Start over with a new code</button>':''}</div>
-      <p class="mute" style="margin-top:18px">Phones work in Scribble Sleigh, Jingle Brains and Stocking Stuffers. In the other games they can still open Secret peek.</p>`;
+      <p class="mute" style="margin-top:18px">Phones work in Scribble Sleigh, Thumb Race, Jingle Brains and Stocking Stuffers. In the other games they can still open Secret peek.</p>`;
       const go=async f=>{const w=phonesOpen(f);draw();await w;if(view=='join')draw()};
       $('#pon').onclick=()=>go(false);if($('#pnew'))$('#pnew').onclick=()=>go(true);return;
     }
@@ -1184,7 +1247,7 @@ function howto(){
   const G=[
    ['Backwards Carols','#reverse',['Record and reverse: the Speaker types the TV code into Secret peek on their phone to see a secret phrase, then records it. The game plays it backwards.','A Mimic from the guessing team copies the backwards gibberish into the mic. The game flips their copy forwards, and their team guesses the phrase.','Right guess is 2 points. Another team can steal for 1.','Name that backwards carol: a classic carol plays in reverse. First team to shout the title gets 2.','Allow the microphone when the browser asks. If it stays blocked, upload voice memos instead.']],
    ['Tinsel Dial','#dial',['The playing team picks a Psychic. The TV shows a secret code, and the Psychic types it into Secret peek on their own phone to see the hidden target on a scale (like Naughty to Nice).','The Psychic gives one clue that fits that spot, and the team drags the dial to where they think it is.','Bullseye 4 (mustard), next ring 3 (pink), outer ring 2 (orange).','The next team guesses whether the target is left or right of the dial for a 1-point steal.']],
-   ['Thumb Race','#texting',['One keyboard per round: TV remote, brick phone (tap a key several times per letter), predictive T9, then full keyboard. Untick rounds you want to skip.','Each team sends one typist per round. Each typist gets their own passage of two or three sentences and races a time limit.','Ranked by letters per second, so a longer passage is no disadvantage. Best gets 3 points, then 2, then 1. Running out of time counts the letters typed so far.']],
+   ['Thumb Race','#texting',['One keyboard per round: TV remote, brick phone (tap a key several times per letter), predictive T9, then full keyboard. Untick rounds you want to skip.','With phones on, set up the round here and racers type on their own phones, all at once. Pick one racer per team, or tick Everyone races.','Without phones, each team sends one typist to the laptop per round, and each gets their own passage.','Ranked by letters per second, so a longer passage is no disadvantage. Best gets 3 points, then 2, then 1. Running out of time counts the letters typed so far.']],
    ['Jingle Brains','#trivia',['A Christmas question and four answers appear on the TV. Read it out loud.','Count “1, 2, 3” and every team holds up 1 to 4 fingers at the same time.','Reveal the answer, tap the teams that got it right, and each gets 1 point. An optional 20-second timer keeps things moving.']],
    ['Scribble Sleigh','#scribble',['The playing team picks a drawer, who types the TV code into Secret peek (Drawing word) to see a secret word.','The drawer draws it on paper, a whiteboard or this screen. No letters, numbers or talking.','Guess it within 60 seconds for 2 points. If time runs out, another team can steal for 1.']],
    ['Stocking Stuffers','#stuffers',['Everyone sees one prompt. Each team takes the laptop and secretly types its funniest answer.','Answers are shown without names. Read them out and count hands for each one.','Most votes gets 3, runner-up gets 1. A decoy answer from Santa’s elves can be slipped in to trick people.']]
