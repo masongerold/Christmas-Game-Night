@@ -8,12 +8,16 @@ permissions:
 jobs:
   phones:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 6
     strategy:
       fail-fast: false
       matrix:
-        relays: ['', 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt']
-    name: phones (${{ matrix.relays || 'all relays' }})
+        include:
+          - {name: all relays}
+          - {name: published site, base: 'https://masongerold.github.io/Christmas-Game-Night/'}
+          - {name: EMQX only, relays: 'wss://broker.emqx.io:8084/mqtt'}
+          - {name: HiveMQ only, relays: 'wss://broker.hivemq.com:8884/mqtt'}
+    name: phones (${{ matrix.name }})
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -23,3 +27,4 @@ jobs:
         env:
           MODULES: /tmp/t
           RELAYS: ${{ matrix.relays }}
+          BASE: ${{ matrix.base }}
