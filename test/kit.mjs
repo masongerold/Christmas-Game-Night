@@ -18,7 +18,7 @@ if(process.env.RELAY=='local'){
 export const base=process.env.BASE||`http://localhost:${PORT}/`,errs=[],phone={...devices['iPhone 13'],defaultBrowserType:undefined};
 export const done=async e=>{if(e){console.error(e.message.slice(0,600),errs);process.exitCode=1}await b.close();process.exit()};
 export const check=(ok,what)=>{if(!ok)throw new Error('FAILED: '+what);console.log('ok  '+what)};
-export const b=await chromium.launch({args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']});
+export const b=await chromium.launch({args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--disable-features=LocalNetworkAccessChecks,BlockInsecurePrivateNetworkRequests']});
 export const ctx=async o=>{const c=await b.newContext(o);await c.route(/fonts\.(googleapis|gstatic)/,r=>r.abort());if(relays)await c.addInitScript(r=>{window.XNET_RELAYS=r},relays);await c.addInitScript(()=>sessionStorage.setItem('gift-opened','1'));
   const p=await c.newPage();p.setDefaultTimeout(30000);p.on('pageerror',e=>errs.push(e.message));return p};
 export const snap=async(p,n)=>shots&&p.screenshot({path:`${shots}/${n}.png`});

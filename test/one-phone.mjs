@@ -3,7 +3,7 @@ import {base,ctx,check,snap,done,errs,phone} from './kit.mjs';
 try{
   const tv=await ctx({viewport:{width:1366,height:768}}),p=await ctx(phone);
   await tv.addInitScript(()=>{const A=window.AudioContext;window.AudioContext=class extends A{constructor(...a){super(...a);window.testAudio=this}}});
-  await tv.goto(base+'index.html#join');await tv.click('#pon');await tv.waitForSelector('.code');
+  await tv.goto(base+'index.html#join');await tv.click('#pon');await tv.waitForSelector('.code[aria-label]');
   await p.goto(base+'play.html#'+await tv.getAttribute('.code','aria-label'));await p.fill('#nm','Solo');await p.click('.pri');await p.click('[data-t="1"]');
   await tv.waitForFunction(()=>document.querySelector('#joinChip').textContent.includes('1 phone'));await tv.evaluate(()=>location.hash='reverse');
   const record=async()=>{await p.click('#rb');await p.waitForSelector('.recb.on');await p.waitForTimeout(1500);await p.click('#rb');await p.waitForFunction(()=>document.querySelector('#rb')?.textContent=='Record it again')};

@@ -69,12 +69,28 @@ body.racing #hd{display:none}
 #snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:18}#snow[hidden]{display:none}
 .recb{background-color:var(--pk);font-size:21px;min-height:88px}.recb.on{background-color:var(--y);color:var(--dk)}
 .help{background:var(--dk);padding:14px 16px;text-align:left;font-weight:800}
+#modes{display:grid;grid-template-columns:1fr 1fr;flex:none;position:sticky;top:0;z-index:5;background-color:var(--dk)}
+#modes button{border-radius:0;min-height:52px;background-color:var(--dk)}#modes button[aria-pressed=true]{background-color:var(--y);color:var(--dk)}
+body.drawing #modes{display:none}
+#ops{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
+.oplist{display:flex;flex-wrap:wrap;gap:12px;padding:16px}
+.oplist>*{flex:1 1 100%;margin:0}.oplist>button{flex:1 1 42%}.oplist>button.pri{flex-basis:100%}.oplist>button[data-m]{flex-basis:30%}.oplist>.s{flex:0 0 auto;align-self:center;font-size:24px;font-weight:900}
+.oplist .h{font-size:22px;font-weight:900;line-height:1.3;color:var(--y)}.oplist .y{background:var(--y);color:var(--dk);padding:6px 10px;border-radius:4px}
+.oplist button.y{outline:3px solid var(--y);outline-offset:-3px;background-color:var(--pk);color:var(--lt)}.oplist button.sent{opacity:.6}.oplist button.sure{background-color:var(--pk);color:var(--lt)}
+.oplist .ck{display:flex;gap:14px;align-items:center;min-height:52px;margin:0}.ck input{width:30px;min-height:30px;height:30px;flex:none;padding:0}
+select{font:inherit;font-weight:900;font-size:19px;width:100%;min-height:54px;padding:10px 12px;color:var(--dk);background:var(--lt);border:0;border-radius:4px}
+input[type=range]{padding:0;min-height:60px;border:0;background:none;accent-color:var(--y);touch-action:none}
+.ends{display:flex;justify-content:space-between;gap:16px;font-weight:900}.ends span:last-child{text-align:right}
+.opbar{background-color:var(--y);color:var(--dk);font-weight:900;padding:12px 16px;border-radius:0;width:100%;text-align:left}
+.sc{display:flex;gap:10px;align-items:center;padding:10px 16px;background-color:var(--tc);background-image:var(--knit);font-weight:900}.sc span{flex:1}.sc b{font-size:26px;min-width:1.6em;text-align:center}.sc button{width:60px;min-height:52px;font-size:26px;padding:0;flex:none}
+#opn{pointer-events:none;position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--lt);color:var(--dk);font-weight:900;padding:14px 16px calc(14px + env(safe-area-inset-bottom));text-align:center}
 body.drawing{overflow:hidden;position:fixed;inset:0;overscroll-behavior:none}
 </style>
 </head>
 <body>
 <header id="hd" hidden></header>
 <div id="net" role="status" hidden></div>
+<nav id="modes" aria-label="Play or run the games" hidden><button data-mode="play">Play</button><button data-mode="op">Operator</button></nav>
 <main id="app"><div class="mid"><h1 class="kt">Game Night</h1><p>Loading…</p></div></main>
 <noscript>This page needs JavaScript.</noscript>
 <script src="net.js"></script>
@@ -108,7 +124,7 @@ const tell=m=>out&&out.tell(m);
 /* ---- connection ---- */
 async function connect(c){
   if(room){room.close();out.stop()}
-  room=out=st=priv=null;sid='';skew=null;up=0;lastS=0;code=XNet.cleanCode(c);opened=Date.now();
+  room=out=st=priv=ops=null;sid='';skew=null;up=0;lastS=0;code=XNet.cleanCode(c);opened=Date.now();
   history.replaceState(null,'','#'+code);draw();
   try{
     const r=await XNet.open({code,role:'phone',onmsg,onstatus:n=>{if(n>up&&out)tell({k:'hi'});up=n;net()}});
@@ -118,6 +134,7 @@ async function connect(c){
 function onmsg(m){
   if(m.k=='ack'){out&&out.acked(m.a||[]);return}
   if(m.k=='p'&&m.to==me){priv={u:m.u,w:m.w};draw();return}
+  if(m.k=='o'&&m.to==me){if(!ops||m.at>=ops.at){ops=m;if(shown=='ops')paintOps()}return}
   if(m.k!='s'||!m.s)return;
   if(m.sid!=sid){sid=m.sid;skew=null}
   const d=m.now-Date.now();skew=skew==null?d:Math.max(skew,d);
@@ -142,10 +159,11 @@ function show(key,html,bind){
 const wait=(key,big,small,extra='')=>show(key,`<div class="mid"><div class="big">${kt(big)}</div><p style="font-size:21px;font-weight:800">${small}</p>${extra}</div>`);
 
 function draw(){
-  const p=st&&st.pl[me],T=p&&st.teams[p.t];header(p,T);
+  const p=st&&st.pl[me],T=p&&st.teams[p.t];header(p,T);if(!p)$('#modes').hidden=true;
   if(!code)return enterCode();
   if(!st)return wait('find','Hello!','Finding the game…',`<p style="margin-top:20px"><button id="other" onclick="location.hash='';location.reload()">Use a different code</button></p>`);
   if(!p)return joining&&Date.now()-joining<6000?wait('joining','Hello!','Joining…'):askName();
+  modes(p);if(p.o&&opMode&&!picking&&!handsFull(st.g))return operator();
   if(!T||picking)return pickTeam(p);
   const g=st.g;
   if(g.k=='trivia')return trivia(g,p,T);
@@ -161,6 +179,56 @@ function header(p,T){
   const html=`<div class="me">${esc(p.n)}<small>${esc(T.n)}</small></div><button id="chg">Switch</button><div class="pts" aria-label="${T.s} points">${kt(String(T.s))}</div>`;
   if(h.dataset.h!==html){h.dataset.h=html;h.innerHTML=html;$('#chg').setAttribute('aria-label','Switch team');$('#chg').onclick=()=>{picking=!picking;shown='';draw()}}
   h.style.setProperty('--tc',T.c);h.hidden=false;
+}
+/* ---- Operator: the TV sends its own controls, and presses here are pressed there ---- */
+let ops=null,opMode=store.get('mode')=='op',opDown=0,opSure='',opQ=0;const opSent={},SCREENS=[['home','Home: all games'],['join','Join screen'],['teams','Teams and winners'],['reverse','Backwards Carols'],['dial','Tinsel Dial'],['texting','Thumb Race'],['stuffers','Stocking Stuffers'],['trivia','Jingle Brains'],['scribble','Scribble Sleigh'],['howto','How to play']];
+const opTell=m=>tell({k:'op',at:Date.now()+(skew||0),...m}),opDo=(k,y,more)=>opTell({a:'do',v:ops.v,x:k,y,...more});
+/* Racing and drawing need the whole screen right away. */
+const handsFull=g=>g.k=='texting'&&g.ph=='race'&&(g.rc||[]).includes(me)&&!g.fin.includes(me)&&mine.raced!=g.u||g.k=='scribble'&&g.ph=='drawing'&&g.dr==me;
+function needsMe(g){
+  const p=st.pl[me];if(!st.teams[p.t])return'Pick your team';
+  if(g.k=='trivia')return g.ph=='ask'&&mine.ans[g.u]==null&&!g.ans.includes(me)&&'Answer the question';
+  if(g.k=='stuffers')return g.ph=='write'?g.w[p.t]==me&&!g.done[p.t]&&'Write your team’s answer':g.ph=='vote'&&mine.vote[g.u]==null&&g.voted[me]==null&&'Vote for an answer';
+  if(g.k=='reverse')return g.sp==me&&!g.a?'You’re the Speaker':g.mi==me&&g.a&&!g.b&&'You’re the Mimic';
+  if(g.k=='dial')return g.ps==me&&g.ph=='psychic'&&'You’re the Psychic';
+  return g.k=='scribble'&&g.dr==me&&g.ph=='ready'&&'You’re drawing';
+}
+function modes(p){
+  const n=$('#modes');n.hidden=!p.o;if(!p.o)return;
+  n.querySelectorAll('button').forEach(b=>{b.setAttribute('aria-pressed',(b.dataset.mode=='op')==opMode);b.onclick=()=>{opMode=b.dataset.mode=='op';picking=false;store.set('mode',b.dataset.mode);shown='';draw();scrollTo(0,0)}});
+}
+function operator(){
+  show('ops',`<div id="ops"><button class="opbar" id="opme" hidden></button><div class="opbar" id="opmu" hidden>The laptop's sound is off. Click its screen once to turn it on.</div><div class="band dk"><label for="opgo">On the TV now</label><select id="opgo">${SCREENS.map(([v,n])=>`<option value="${v}">${n}</option>`).join('')}</select></div><div class="oplist pu" id="opl"><p>Getting the controls from the TV…</p></div><div class="band dk"><h2>${kt('Scores')}</h2></div><div id="opsc"></div></div><div id="opn" role="status" hidden></div>`,()=>{
+    $('#opgo').onchange=e=>{opTell({a:'go',v:e.target.value});e.target.blur()};
+    $('#opme').onclick=()=>$('[data-mode=play]').click();
+    const L=$('#opl');
+    L.onclick=e=>{const b=e.target.closest('button');if(!b||!ops)return;const k=b.dataset.k;if(b.dataset.c&&opSure!=k){opSure=k;setTimeout(()=>{if(opSure==k){opSure='';paintOps()}},4000);paintOps();return}
+      opSure='';if(!b.dataset.m){if(Date.now()-(opSent[k]||0)<900)return;opSent[k]=Date.now();b.classList.add('sent');setTimeout(()=>b.classList.remove('sent'),900)}opDo(k);buzz()};
+    L.onchange=e=>{const x=e.target;if(x.type!='range')opDo(x.dataset.k,x.type=='checkbox'?x.checked:x.value);if(x.tagName=='SELECT'||x.type=='checkbox')x.blur()};
+    L.oninput=e=>{const x=e.target;if(x.type!='range')return;clearTimeout(x.h);const go=()=>{x.s=Date.now();out.drop(m=>m.k=='op'&&m.q);opDo(x.dataset.k,+x.value,{q:opQ=Math.max(opQ+1,Date.now())})};if(Date.now()-(x.s||0)>120)go();else x.h=setTimeout(go,120)};
+    L.addEventListener('focusout',()=>setTimeout(paintOps,50));
+    $('#opsc').onclick=e=>{const b=e.target.closest('button');if(b){opTell({a:'score',tm:+b.dataset.i,d:+b.dataset.d});buzz()}};
+    $('#ops').onpointerdown=()=>{opDown=Date.now()};
+  });paintOps();
+}
+/* The page must not move under a finger, or while a list, a slider or the keyboard is in use. */
+for(const e of ['pointerup','pointercancel'])addEventListener(e,()=>{if(opDown){opDown=0;setTimeout(paintOps,60)}});
+function paintOps(){
+  if(shown!='ops'||!st||opDown&&Date.now()-opDown<8000)return;
+  const put=(el,html)=>{if(el.h0!==html){el.h0=html;el.innerHTML=html;return true}},need=needsMe(st.g),mb=$('#opme');
+  mb.hidden=!need;put(mb,need?esc(need)+'. Tap here to play.':'');
+  put($('#opsc'),st.teams.map((t,i)=>`<div class="sc" style="--tc:${t.c}"><span>${esc(t.n)}</span><button data-i="${i}" data-d="-1" aria-label="Take a point from ${esc(t.n)}">−</button><b>${t.s}</b><button data-i="${i}" data-d="1" aria-label="Give a point to ${esc(t.n)}">+</button></div>`).join(''));
+  if(!ops)return;$('#opmu').hidden=!ops.mute;const tn=$('#opn');tn.hidden=!ops.n;if(ops.n)tn.textContent=ops.n;
+  const L=$('#opl'),f=document.activeElement;if(f&&f!=$('#opgo'))$('#opgo').value=ops.v;
+  if(f&&L.contains(f)&&/^(INPUT|SELECT|TEXTAREA)$/.test(f.tagName)&&f.type!='checkbox'&&L.v==ops.v&&ops.l.some(x=>x.k==f.dataset.k))return;
+  const html=ops.l.map(x=>{const k=x.k?`data-k="${esc(x.k)}"`:'';
+    if(x.t=='t')return`<p class="${x.h?'h':''} ${x.y?'y':''} ${x.s?'s':''}">${esc(x.x)}</p>`;
+    if(x.t=='b')return`<button ${k} class="${x.p?'pri':''} ${x.y?'y':''} ${opSure==x.k?'sure':''}" ${x.tc?`style="background-color:${x.tc}"`:''} ${x.d?'disabled':''} ${x.c?'data-c="1"':''} ${x.m?'data-m="1"':''}>${opSure==x.k?'Sure? Tap again: ':''}${esc(x.x)}</button>`;
+    if(x.t=='c')return`<label class="ck"><input type="checkbox" ${k} ${x.v?'checked':''}><span>${esc(x.x)}</span></label>`;
+    if(x.t=='s')return`<div><label>${esc(x.x)}</label><select ${k} aria-label="${esc(x.x)}">${x.o.map(([v,n])=>`<option value="${esc(v)}"${v===x.v?' selected':''}>${esc(n)}</option>`).join('')}</select></div>`;
+    if(x.t=='r')return`<div><input type="range" min="0" max="100" ${k} value="${ops.d}" aria-label="Dial"><div class="ends"><span>← ${esc(x.a)}</span><span>${esc(x.b)} →</span></div></div>`;
+    return`<div><label>${esc(x.x)}</label>${x.l?`<textarea rows="4" ${k} aria-label="${esc(x.x)}">${esc(x.v)}</textarea>`:`<input ${k} ${x.n?'type="number"':''} value="${esc(x.v)}" aria-label="${esc(x.x)}" autocomplete="off">`}</div>`}).join('');
+  if(put(L,html)&&L.v!=ops.v){if(L.v)scrollTo(0,0);L.v=ops.v}
 }
 function enterCode(){
   show('code',`<div class="band dk"><h1>${kt('Game Night')}</h1><p>Type the code from the TV.</p></div><form class="band stack"><div><label for="cd">Game code</label><input id="cd" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="8" style="font-size:32px;letter-spacing:.15em"></div><button class="pri">Find the game</button><p id="er" role="alert"></p></form>`,()=>{

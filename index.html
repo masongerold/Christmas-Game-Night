@@ -615,7 +615,7 @@ function reverseView(){
   };
   function clipCtl(slot,label){
     const c=R[slot],recing=R.rec&&R.rec.slot==slot;
-    return `<div class="row">${recing?`<button class="red rec" id="stop-${slot}">■ Stop recording</button>`:`<button class="red" id="rec-${slot}">● Record ${label}</button>`}
+    return `<div class="row">${recing?`<button class="red rec" id="stop-${slot}">■ Stop recording</button>`:`<button class="red" id="rec-${slot}" aria-label="Record ${label} with the laptop microphone">● Record ${label}</button>`}
       <label class="row" style="gap:6px"><span class="small mute">or upload a voice memo</span><input type="file" accept="audio/*" id="up-${slot}" style="max-width:220px;font-size:14px"></label></div>
       ${c?`<canvas class="wave" id="wv-${slot}"></canvas>`:''}`;
   }
@@ -738,6 +738,7 @@ function dialView(){
     const svg=$('#dial');if(!svg)return;const s=dialSVG(D.t,D.v,D.peek||D.phase=='reveal');
     svg.innerHTML=s;svg.setAttribute('aria-valuenow',Math.round(D.v*100));
   }
+  D.paint=drawDial;
   draw();
   cleanup=()=>{};
 }
@@ -1106,7 +1107,7 @@ function mimicBox(){
 }
 const gotClip=k=>R[k]?`<p class="phnote">✓ ${R[k].id?`${esc(R[k].by)}'s phone recording is here`:'Recorded'} (${R[k].buf.duration.toFixed(1)} seconds).</p>`:'';
 /* Browsers keep a page silent until someone clicks it once. */
-const soundOff=()=>!!actx&&actx.state!='running';
+const soundOff=()=>!!actx&&actx.state!='running'||opLive().length>0&&!!navigator.userActivation&&!navigator.userActivation.hasBeenActive;
 addEventListener('pointerdown',()=>{if(actx&&actx.state!='running')actx.resume();$('#sndnote').hidden=true});
 /* scribble */
 const drawerName=()=>P.room&&SC.dr&&S.pl[SC.dr]?S.pl[SC.dr].n:'';
@@ -1204,7 +1205,7 @@ function phoneState(){
     if(X.phase=='race'){const h=X.turns[0];Object.assign(g,{u:X.u,go:X.go,lim:DEV[dev].lim,tx:h.ph,br:h.br,rc:X.turns.map(h=>h.pid),fin:X.turns.filter(h=>h.fin).map(h=>h.pid)})}
     if(X.phase=='results'&&X.turns.some(h=>h.pid)){g.u=X.u;g.res=Object.fromEntries([...X.turns].sort((a,b)=>b.rate-a.rate).map((h,i)=>[h.pid,[i+1,+h.rate.toFixed(2)]]))}
   }
-  return{teams:S.teams.map(t=>({n:t.n,c:t.c,s:t.s})),pl:Object.fromEntries(players().map(([id,p])=>[id,{n:p.n,t:p.t}])),g};
+  return{teams:S.teams.map(t=>({n:t.n,c:t.c,s:t.s})),pl:Object.fromEntries(players().map(([id,p])=>[id,{n:p.n,t:p.t,...(p.op?{o:1}:{})}])),g};
 }
 function phonesTick(){
   if(!P.room)return;const now=Date.now();
@@ -1213,11 +1214,12 @@ function phonesTick(){
   if(js!=P.last||beat){P.last=js;P.lastT=now;P.room.send({k:'s',sid:P.sid,t0:P.t0,now,s:st})}
   const pv=view=='scribble'&&SC.phase!='done'&&drawerName()?{to:SC.dr,u:SC.code,w:codeWord(SC.code)}:view=='reverse'&&roleName('sp')?{to:R.sp,u:R.u,w:R.phrase}:view=='dial'&&D.phase!='reveal'&&chPhone(CH.dial)?{to:D.ps,u:D.di+'-'+D.code,w:D.t}:null,pj=JSON.stringify(pv);
   if(pv&&(pj!=P.priv||beat))P.room.send({k:'p',...pv});P.priv=pj;
+  sendRemote(now,beat);
   const on=phonesLive().map(([id])=>id).join();if(on!=P.on){P.on=on;phonesChip();
     /* leave the TV alone while the host is typing or picking from a list */
     if(/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)){P.on=null}
     else if(view=='join')redraw&&redraw();else if(view=='trivia'&&TQ.phase=='ask'&&!!$('#phc')!=phonesOn())redraw&&redraw();else if(CH[view]&&!(view=='scribble'&&SC.phase!='ready')||view=='stuffers'&&Q.phase=='write'||view=='texting'&&X.phase=='intro')redraw&&redraw()}
-  const sn=$('#sndnote'),so=soundOff()&&(view=='reverse');if(sn.hidden==so)sn.hidden=!so;
+  const sn=$('#sndnote'),so=soundOff()&&(view=='reverse'||opLive().length>0);if(sn.hidden==so)sn.hidden=!so;
   const c=$('#phc');if(c&&c.textContent!=answeredText())c.textContent=answeredText();
 }
 function phonesChip(){
@@ -1231,7 +1233,7 @@ const DO={
     if(!p&&players().length>=MAXP)return;
     const taken=x=>players().some(([k,q])=>k!=id&&q.n.toLowerCase()==x.toLowerCase());
     if(taken(n)){let i=2;while(taken(n+' '+i))i++;n+=' '+i}
-    S.pl[id]={n,t:p&&S.teams[p.t]?p.t:rosterTeam(n)};save();if(view=='join')redraw();
+    S.pl[id]={n,t:p&&S.teams[p.t]?p.t:rosterTeam(n),...(p&&p.op?{op:true}:{})};save();if(view=='join')redraw();
   },
   team(id,p,m){if(!p||!Number.isInteger(m.t)||!S.teams[m.t])return;if(CH[view]&&CH[view].o[CH[view].f]==id&&!(view=='scribble'&&SC.phase=='done'))return;p.t=m.t;save();if(view=='join')redraw()},
   ans(id,p,m){
@@ -1281,8 +1283,65 @@ const DO={
     if(m.j>=a.p.length)return;a.p[m.j]=m.d;if(a.p.includes(null))return;delete R.aud[id];
     try{const b=XMic.unpack(XMic.join(a.p),ac());R.put(m.s,b,m.c,p.n);if(m.s=='a')play(R.a.rev);toast(m.s=='a'?`${p.n} is recorded. Here it is backwards!`:`${p.n} is recorded. Flip it when you're ready!`)}catch(e){toast("That recording didn't come through. Try again.")}
   },
-  hi(){P.lastT=0}
+  hi(){P.lastT=0},
+  /* An operator's phone pressed something. Late presses are dropped, because the screen may have moved on. */
+  op(id,p,m){
+    if(!p||!p.op||!(m.at>Date.now()-9000))return;
+    if(m.a=='go'){if(!Object.hasOwn(VIEWS,m.v)||NO_REMOTE.includes(m.v))return;closeModal();if(view==m.v)route();else location.hash=m.v;return}
+    if(m.a=='score'){if(Number.isInteger(m.tm)&&(m.d==1||m.d==-1))award(m.tm,m.d);return}
+    if(m.a!='do'||m.v!==view)return;
+    const hit=remoteEls().find(x=>x.k===m.x);if(!hit||hit.el.disabled)return;const el=hit.el,t=hit.t;
+    const fire=()=>['input','change'].forEach(e=>el.dispatchEvent(new Event(e,{bubbles:true})));
+    if(t=='b')el.click();
+    else if(t=='c'){if(el.checked!==!!m.y)el.click()}
+    else if(t=='s'){if([...el.options].some(o=>o.value===m.y)){el.value=m.y;fire()}}
+    else if(t=='i'){el.value=String(m.y??'').slice(0,el.maxLength>0?el.maxLength:TXT);fire()}
+    else if(t=='r'&&D.phase=='dial'&&m.y>=0&&m.y<=100&&m.q>(D.q||0)){D.q=m.q;D.v=m.y/100;D.paint()}
+    const f=document.activeElement;if(f&&/^(INPUT|SELECT|TEXTAREA)$/.test(f.tagName))f.blur();
+  }
 };
+/* ---- Operator: one phone, chosen on the join screen, gets a copy of this screen's controls ----
+   It lists whatever can be pressed right now, so every game works without its own remote. */
+const NO_REMOTE=['custom','peek'],TXT=1500;
+const opLive=()=>P.room?players().filter(([id,p])=>p.op&&isLive(id)):[];
+const say=(n,top)=>n.nodeType==3?n.data:n.nodeType!=1?'':n.getAttribute('aria-label')||(n.matches('svg,[aria-hidden=true],[hidden]')||!top&&n.matches('button,select,input,textarea')?'':[...n.childNodes].map(c=>say(c)).join(' '));
+const sayIt=el=>say(el,true).replace(/\s+/g,' ').replace(/ ([.,!?:)])/g,'$1').trim();
+const REMOTE_TEXT='h1,h2,h3,.phnote,.q,.prompt,.title-big,.note,.pick p,.opt,.ans .txt,.votes b,.lb>div,.teamcard p',
+  REMOTE_CTL='button,a[href^="#"],select,input,textarea,summary,[role=slider]',
+  REMOTE_SKIP='[type=file],.secretinput,#poff,#pnew,#opsel,[data-mv],#dev *,.pens *,#dial:not([tabindex]),a[href="#custom"],a[href="#peek"]';
+function remoteEls(){
+  const box=$('#modal').firstElementChild||$('#app'),seen={},l=[];
+  box.querySelectorAll(REMOTE_TEXT+','+REMOTE_CTL).forEach(el=>{
+    if(el.matches(REMOTE_SKIP)||el.checkVisibility&&!el.checkVisibility())return;
+    if(!el.matches(REMOTE_CTL)){const x=sayIt(el.matches('.votes b')&&!el.parentNode.querySelector('button')?el.parentNode:el);if(x)l.push({t:'t',el,x});return}
+    if(/^(peek|speek)$/.test(el.id)&&/hold/i.test(el.textContent)||el.id=='dial'&&D.phase!='dial'||el.id=='rec-a'&&(R.a||roleName('sp'))||el.id=='rec-b'&&(!R.a||roleName('mi')))return;
+    let k=el.id?'#'+el.id:el.tagName+JSON.stringify(el.dataset)+(el.getAttribute('href')||'');seen[k]=(seen[k]||0)+1;if(seen[k]>1)k+='/'+seen[k];
+    const t=el.id=='dial'?'r':el.tagName=='SELECT'?'s':el.type=='checkbox'?'c':/^(INPUT|TEXTAREA)$/.test(el.tagName)?'i':'b';
+    if(t=='i'&&el.value.length>TXT)return;
+    const lab=el.closest('label'),x=t=='r'?'':(t=='b'?sayIt(el.querySelector('.gt')||el):el.getAttribute('aria-label')||lab&&sayIt(lab)||el.placeholder||'');
+    l.push({t,el,k,x});
+  });
+  return l;
+}
+function remote(){
+  if(NO_REMOTE.includes(view))return[{t:'t',x:'This screen only works on the laptop.'}];
+  return remoteEls().map(({t,el,k,x})=>{
+    const o={t,x};if(k)o.k=k;
+    if(t=='t'){if(el.matches('h1,h2,h3,.title-big,.q,.prompt'))o.h=1;if(el.matches('.revealed .right,.ans.win .txt'))o.y=1;if(el.matches('button~b'))o.s=1}
+    if(t=='b'){if(el.disabled)o.d=1;if(el.matches('.pri,.red'))o.p=1;if(el.matches('.on,[aria-pressed=true]'))o.y=1;
+      if(el.matches('#zero,#clearM,#shuf,#peven,[data-rm],[data-kick]'))o.c=1;if(el.matches('[data-v],[data-award]'))o.m=1;if(el.dataset.award!=null)o.tc=S.teams[el.dataset.award].c}
+    if(t=='s'){o.v=el.value;o.o=[...el.options].map(e=>[e.value,e.textContent])}
+    if(t=='c')o.v=el.checked;
+    if(t=='i'){o.v=el.value;o.n=el.type=='number'?1:0;o.l=el.tagName=='TEXTAREA'?1:0}
+    if(t=='r'){const [a,b]=D.deck[D.di%D.deck.length];o.a=a;o.b=b}
+    return o;
+  });
+}
+function sendRemote(now,beat){
+  const to=opLive().map(([id])=>id);if(!to.length){P.op='';return}
+  const o={v:view,l:remote(),mute:soundOff(),n:$('#toast').classList.contains('show')?$('#toast').textContent:''},js=JSON.stringify([to,o]);
+  if(js!=P.op||beat){P.op=js;to.forEach(id=>P.room.send({k:'o',to:id,at:now,d:Math.round(D.v*100),...o}))}
+}
 function phoneMsg(m,ch){
   if(ch=='down'){
     if(m.k=='s'&&m.sid!=P.sid&&m.t0>P.t0){phonesClose();if(view=='join'||view=='home')route();toast('Phones moved to another screen')}
@@ -1324,14 +1383,16 @@ function joinView(){
     const url=new URL('play.html',location.href);url.search='';url.hash=S.room.code;
     let qr='';if(window.qrcode){const q=qrcode(0,'M');q.addData(url.href);q.make();qr=q.createSvgTag({cellSize:4,margin:0,scalable:true})}
     else XNet.script('vendor/qrcode.js').then(()=>view=='join'&&draw()).catch(()=>{});
-    const row=([id,p])=>`<div class="who-row"><span class="${isLive(id)?'':'off'}">${esc(p.n)}${isLive(id)?'':' (away)'}</span><button data-mv="${id}" aria-label="Move ${esc(p.n)} to the next team">Move</button><button data-kick="${id}" aria-label="Remove ${esc(p.n)}">✕</button></div>`;
+    const row=([id,p])=>`<div class="who-row"><span class="${isLive(id)?'':'off'}">${esc(p.n)}${p.op?' · operator':''}${isLive(id)?'':' (away)'}</span><button data-mv="${id}" aria-label="Move ${esc(p.n)} to the next team">Move</button><button data-kick="${id}" aria-label="Remove ${esc(p.n)}">✕</button></div>`;
     const none=players().filter(([,p])=>!S.teams[p.t]);
     el.innerHTML=`<h2>Join on your phone</h2>
     ${P.up?'':`<p class="note"><b>Connecting…</b> If this stays here, check the laptop's Wi-Fi. Every game still works on this screen without phones.</p>`}
     <div class="joinband bleed" style="margin-top:14px"><div class="qr">${qr}</div><div><p style="font-size:26px;font-weight:900">Point your camera at the square, then tap the link.</p><p style="font-size:18px">Or go to <b style="overflow-wrap:anywhere">${esc(url.host+url.pathname)}</b> and type</p><div class="kt code">${S.room.code}</div></div></div>
     <div class="lob bleed">${S.teams.map((t,i)=>`<div style="--tc:${t.c}"><h3>${esc(t.n)}</h3>${players().filter(([,p])=>p.t===i).map(row).join('')||'<p>Nobody yet</p>'}</div>`).join('')}</div>
     ${none.length?`<div class="howband bleed"><b>Picking a team:</b> ${none.map(([,p])=>esc(p.n)).join(', ')}</div>`:''}
-    <div class="row" style="margin-top:18px"><a class="pri big" href="#home" style="text-decoration:none">Pick a game</a><button id="peven">Shuffle into even teams</button><button id="poff">Turn phones off</button></div>`;
+    <div class="row" style="margin-top:18px"><a class="pri big" href="#home" style="text-decoration:none">Pick a game</a><button id="peven">Shuffle into even teams</button><button id="poff">Turn phones off</button></div>
+    ${players().length?`<div class="row" style="margin-top:18px"><label class="row"><b>Run the games from this phone</b><select id="opsel"><option value="">Nobody, just the laptop</option>${players().map(([id,p])=>`<option value="${id}"${p.op?' selected':''}>${esc(p.n)}</option>`).join('')}</select></label><span>Only the phone you choose gets an Operator button. This laptop keeps working too.</span></div>`:''}`;
+    if($('#opsel'))$('#opsel').onchange=e=>{const v=e.target.value;players().forEach(([id,p])=>{if(id==v)p.op=true;else delete p.op});save();e.target.blur();draw();if(v)toast(`${S.pl[v].n} can now run the games. Tap Operator on that phone.`)};
     $$('[data-mv]').forEach(b=>b.onclick=()=>{const p=S.pl[b.dataset.mv];p.t=((p.t??-1)+1)%S.teams.length;save();draw()});
     $$('[data-kick]').forEach(b=>b.onclick=()=>{delete S.pl[b.dataset.kick];save();draw()});
     $('#peven').onclick=()=>{shuffle(players()).forEach(([,p],i)=>p.t=i%S.teams.length);save();draw()};
@@ -1356,7 +1417,7 @@ function howto(){
    ['Stocking Stuffers','#stuffers',['Everyone sees one prompt. Each team takes the laptop and secretly types its funniest answer.','Answers are shown without names. Read them out and count hands for each one.','Most votes gets 3, runner-up gets 1. A decoy answer from Santa’s elves can be slipped in to trick people.']]
   ];
   $('#app').innerHTML=`<h2>How to play</h2>
-  <div class="card" style="margin-top:14px"><h3>Setting up</h3><div class="steps"><div><b>1</b><span>Plug the laptop into the TV and open this page full screen. Guests don't need accounts. To use their phones as controllers, open <a href="#join">Play with phones</a>.</span></div><div><b>2</b><span>Open <a href="#teams">Teams</a>, paste the guest list, and shuffle everyone into teams of about 5.</span></div><div><b>3</b><span>Pick a game from the menu. Points are added automatically, and you can fix them under Points in the menu.</span></div><div><b>4</b><span>At the end, open Teams and press Crown the winners.</span></div></div></div>
+  <div class="card" style="margin-top:14px"><h3>Setting up</h3><div class="steps"><div><b>1</b><span>Plug the laptop into the TV and open this page full screen. Guests don't need accounts. To use their phones as controllers, open <a href="#join">Play with phones</a>. To run everything from your own phone, join with it, then choose your name there under Run the games from this phone.</span></div><div><b>2</b><span>Open <a href="#teams">Teams</a>, paste the guest list, and shuffle everyone into teams of about 5.</span></div><div><b>3</b><span>Pick a game from the menu. Points are added automatically, and you can fix them under Points in the menu.</span></div><div><b>4</b><span>At the end, open Teams and press Crown the winners.</span></div></div></div>
   <div class="grid g2" style="margin-top:18px">${G.map(([n,h,r])=>`<div class="card"><h3>${n}</h3><ol style="padding-left:1.2em;margin:10px 0">${r.map(x=>`<li style="margin:6px 0">${esc(x)}</li>`).join('')}</ol><a class="pri big" href="${h}" style="display:inline-block;text-decoration:none;border-radius:18px">Play ${n}</a></div>`).join('')}</div>`;
 }
 function setTV(on,full){S.tv=on;save();document.body.classList.toggle('tvmode',on);$('#tvBtn').setAttribute('aria-pressed',on);$('#tvSide').textContent=on?'Leave TV mode':'TV mode';

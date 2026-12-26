@@ -9,3 +9,7 @@ A party game night for one TV and a room full of people.
 - `vendor/` holds [MQTT.js](https://github.com/mqttjs/MQTT.js) 5.18.1 and [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) 2.0.4, both MIT licensed.
 
 `test/phones.mjs` plays a full round with simulated phones. By default it uses the real relays. `RELAY=local` uses a local one.
+
+## Operator mode
+
+One phone can run the whole evening. Join with it, then on the laptop open the join screen, scroll below the teams and choose that name under **Run the games from this phone**. That phone gets a Play / Operator switch. Operator shows whatever can be pressed on the TV right now, plus every score. The laptop keeps working.

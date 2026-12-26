@@ -3,7 +3,7 @@ import {base,b,ctx,check,snap,done,errs,phone} from './kit.mjs';
 const N=+process.env.PHONES||6;
 try{
   const tv=await ctx({viewport:{width:1366,height:768}});
-  await tv.goto(base+'index.html#join');await tv.click('#pon');await tv.waitForSelector('.code');await tv.waitForFunction(()=>!document.querySelector('.note'));
+  await tv.goto(base+'index.html#join');await tv.click('#pon');await tv.waitForSelector('.code[aria-label]');await tv.waitForFunction(()=>!document.querySelector('.note'));
   const code=await tv.getAttribute('.code','aria-label');await tv.waitForSelector('.qr svg');
   const ph=[];
   for(let i=0;i<N;i++){const p=await ctx(phone);ph.push(p);await p.goto(base+'play.html#'+code);await p.fill('#nm','Guest '+(i+1));if(!i)await snap(p,'p-name');await p.click('.pri');await p.waitForSelector('[data-t]');if(!i)await snap(p,'p-team');await p.click(`[data-t="${i%3}"]`)}
