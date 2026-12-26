@@ -282,8 +282,7 @@ function dial(g,p,T){
       ${g.ph=='psychic'?'<div class="band stack"><button class="pri" id="cg">I’ve said my clue</button><button id="ps">Let someone else do it</button></div>':''}`,()=>{if($('#cg')){$('#cg').onclick=()=>tell({k:'clue',u});$('#ps').onclick=()=>tell({k:'pass'})}});
   }
   if(g.ph=='psychic')return waiting(g,p,'give a clue');
-  if(g.ph=='dial')return wait('dd'+u,my?'Turn it!':'Shhh!',my?'Talk it over, then set the dial on the TV.':`${esc(D.n)} is setting the dial.`);
-  const C=(g.team+1)%st.teams.length;wait('dc'+u,p.t===C?'Left or right?':'Eyes up!',p.t===C?'Is the target left or right of the needle? Shout it out to steal a point.':`${esc(st.teams[C].n)} can steal a point.`);
+  wait('dd'+u,my?'Turn it!':'Shhh!',my?'Talk it over, then set the dial on the TV.':`${esc(D.n)} is setting the dial.`);
 }
 
 /* ---- Backwards Carols ---- */
