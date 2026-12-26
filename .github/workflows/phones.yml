@@ -8,7 +8,7 @@ permissions:
 jobs:
   phones:
     runs-on: ubuntu-latest
-    timeout-minutes: 9
+    timeout-minutes: 12
     strategy:
       fail-fast: false
       matrix:
@@ -22,7 +22,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: {node-version: 22}
       - run: mkdir -p /tmp/t && cd /tmp/t && npm init -y >/dev/null && npm i playwright && npx playwright install --with-deps chromium
-      - run: node test/one-phone.mjs && node test/phones.mjs
+      - run: node test/one-phone.mjs && node test/operator.mjs && node test/phones.mjs
         env:
           MODULES: /tmp/t
           RELAYS: ${{ matrix.relays }}
