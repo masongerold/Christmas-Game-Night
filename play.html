@@ -138,6 +138,8 @@ function onmsg(m){
   if(m.k!='s'||!m.s)return;
   if(m.sid!=sid){sid=m.sid;skew=null}
   const d=m.now-Date.now();skew=skew==null?d:Math.max(skew,d);
+  /* The host started everything over, so forget earlier answers and votes. */
+  if(st&&st.run!==m.s.run){Object.assign(mine,{ans:{},vote:{},text:{},edit:null,rev:null,raced:null});picking=false;shown=''}
   const first=!st;st=m.s;lastS=Date.now();
   if(st.pl[me])joining=0;else if(first&&store.get('room')==code&&store.get('name')&&!joining){joining=Date.now();tell({k:'join',n:store.get('name')})}
   net();draw();

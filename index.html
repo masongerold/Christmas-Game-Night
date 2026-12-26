@@ -499,7 +499,7 @@ function home(){
   <div class="howband bleed"><h3>How tonight works</h3><div class="steps">
     <div><b>1</b><span>Plug the laptop into the TV and press TV mode at the top.</span></div>
     <div><b>2</b><span>Open <a href="#teams">Teams</a> from the ☰ menu and shuffle everyone into teams of about 5.</span></div>
-    <div><b>3</b><span>Pick a game above. Points add up by themselves. Secret codes go into Secret peek on a phone.</span></div></div></div>`;
+    <div><b>3</b><span>Pick a game above. Points add up by themselves. Secret codes go into Secret peek on a phone.</span></div></div></div>${freshBtn}`;
 }
 function standings(){
   const ts=S.teams.map((t,i)=>({...t,i})).sort((a,b)=>b.s-a.s),max=Math.max(1,...ts.map(t=>t.s));
@@ -514,7 +514,7 @@ function teamsView(){
       <div class="card"><h3>Teams and scores</h3><div style="margin-top:14px">${S.teams.map((t,i)=>`<div class="trow"><span class="swatch" style="background:${t.c}"></span><input id="tn${i}" value="${esc(t.n)}" aria-label="Team name"><input id="ts${i}" type="number" value="${t.s}" aria-label="Score"><button data-rm="${i}" aria-label="Remove team" ${S.teams.length<=2?'disabled':''}>✕</button></div>${t.m&&t.m.length?`<p class="members" style="margin:-4px 0 12px 38px">${t.m.map(esc).join(', ')}</p>`:''}`).join('')}</div>
         <div class="row" style="margin-top:8px"><button id="addT" ${S.teams.length>=6?'disabled':''}>Add team</button><button id="zero">Reset scores to 0</button><button id="crown" class="pri">Crown the winners</button></div></div>
       <div class="card"><h3>Shuffle guests into teams</h3><p class="small mute">One name per line, or separated by commas.</p><textarea id="guests" rows="9" placeholder="Alex&#10;Sam&#10;Jordan">${esc((S.guests||''))}</textarea><div class="row" style="margin-top:10px"><button class="pri" id="shuf">Shuffle into ${S.teams.length} teams</button><button id="clearM">Clear rosters</button></div></div>
-    </div>`;
+    </div>${freshBtn}`;
     S.teams.forEach((t,i)=>{$('#tn'+i).oninput=e=>{t.n=e.target.value.slice(0,28)||('Team '+(i+1));save();renderScores()};$('#ts'+i).oninput=e=>{t.s=parseInt(e.target.value)||0;save();renderScores()}});
     $$('[data-rm]').forEach(b=>b.onclick=()=>{S.teams.splice(+b.dataset.rm,1);teamGone(+b.dataset.rm);save();renderScores();draw()});
     $('#addT').onclick=()=>{const i=S.teams.length;S.teams.push({n:TEAM_NAMES[i]||'Team '+(i+1),c:COLORS[i%COLORS.length],s:0,m:[]});save();renderScores();draw()};
@@ -1205,7 +1205,7 @@ function phoneState(){
     if(X.phase=='race'){const h=X.turns[0];Object.assign(g,{u:X.u,go:X.go,lim:DEV[dev].lim,tx:h.ph,br:h.br,rc:X.turns.map(h=>h.pid),fin:X.turns.filter(h=>h.fin).map(h=>h.pid)})}
     if(X.phase=='results'&&X.turns.some(h=>h.pid)){g.u=X.u;g.res=Object.fromEntries([...X.turns].sort((a,b)=>b.rate-a.rate).map((h,i)=>[h.pid,[i+1,+h.rate.toFixed(2)]]))}
   }
-  return{teams:S.teams.map(t=>({n:t.n,c:t.c,s:t.s})),pl:Object.fromEntries(players().map(([id,p])=>[id,{n:p.n,t:p.t,...(p.op?{o:1}:{})}])),g};
+  return{run:S.run||0,teams:S.teams.map(t=>({n:t.n,c:t.c,s:t.s})),pl:Object.fromEntries(players().map(([id,p])=>[id,{n:p.n,t:p.t,...(p.op?{o:1}:{})}])),g};
 }
 function phonesTick(){
   if(!P.room)return;const now=Date.now();
@@ -1493,6 +1493,25 @@ function giftIntro(){
   g.addEventListener('click',open);g.addEventListener('keydown',e=>{if(e.key=='Enter'||e.key==' '){e.preventDefault();open()}});
   g.focus({preventScroll:true});
 }
+/* Start everything over. Kept: the join code, the operator's phone, the pasted guest list and your own content. */
+const GAMES_NOW=[R,D,X,Q,TQ,SC],GAMES_NEW=GAMES_NOW.map(o=>structuredClone(o));
+const freshBtn='<div class="row" style="margin-top:22px;justify-content:center"><button data-fresh>Start everything over</button></div>';
+function askFresh(){
+  const op=players().find(([,p])=>p.op);
+  openModal(`<div class="card"><h2>Start everything over?</h2><p class="phnote">This clears every score, team name, roster, joined player, fastest time and round in progress. It can't be undone.</p>
+    <p class="phnote">${op?`${esc(op[1].n)} stays joined and in control. `:''}Your own content, the pasted guest list and the join code stay. Guests join again with their name.</p>
+    <div class="row" style="margin-top:16px"><button data-close>Cancel</button><button class="red" id="freshok">Yes, start over</button></div></div>`);
+  $('#freshok').onclick=startFresh;
+}
+function startFresh(){
+  closeModal();if(cleanup){try{cleanup()}catch(e){}cleanup=null}redraw=null;stopAudio();
+  S.teams=[0,1,2,3].map(i=>({n:TEAM_NAMES[i],c:COLORS[i],s:0,m:[]}));S.lb=[];S.turns={};S.run=(S.run||0)+1;
+  S.pl=Object.fromEntries(players().filter(([,p])=>p.op).map(([id,p])=>[id,{...p,t:S.teams[p.t]?p.t:null}]));
+  GAMES_NOW.forEach((o,k)=>{Object.keys(o).forEach(x=>delete o[x]);Object.assign(o,structuredClone(GAMES_NEW[k]))});
+  R.carols=shuffle(R.carols);buildDecks();save();renderScores();phonesChip();
+  if(view=='home')route();else location.hash='home';toast('Everything is fresh. Ready to play!');
+}
+document.addEventListener('click',e=>{if(e.target.closest('[data-fresh]'))askFresh()});
 function start(d){
   if(d&&d.teams)S=d;else{try{const v=JSON.parse(localStorage.getItem(KEY));if(v&&Array.isArray(v.teams)&&v.teams.length)S=v}catch(e){}}
   S.lb=S.lb||[];S.teams.forEach((t,i)=>{t.m=t.m||[];const o=OLD_COLORS.indexOf(t.c);if(o>=0)t.c=COLORS[o]});
