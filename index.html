@@ -690,7 +690,7 @@ function reverseView(){
 }
 
 /* ---- Tinsel Dial ---- */
-const D={deck:[],di:0,t:.5,code:0,v:.5,phase:'psychic',team:0,guess:null,peek:false,res:null};
+const D={deck:[],di:0,t:.5,code:0,v:.5,phase:'psychic',team:0,peek:false,res:null};
 function dialView(){
   const el=$('#app');
   const card=()=>D.deck[D.di%D.deck.length];
@@ -699,16 +699,15 @@ function dialView(){
   const ct=()=>(D.team+1)%S.teams.length;
   const draw=()=>{
     if(D.team>=S.teams.length)D.team=0;redraw=()=>{if(D.phase=='psychic'&&!D.peek)draw()};D.go=()=>{if(D.phase!='psychic')return;D.peek=false;D.phase='dial';draw()};
-    const T=S.teams[D.team],C=S.teams[ct()],[l,r]=card();
+    const T=S.teams[D.team],[l,r]=card();
     let ctl='';
     if(D.phase=='psychic')ctl=`${chooser(CH.dial)}${D.tv?codeBox(D.code):''}
       <div class="row">${D.tv?'<button id="peek">No phone? Hold here to peek on this screen</button>':''}<button id="skip">Different card</button></div>
       <p class="mute small">The Psychic thinks of a clue that sits at that spot between “${esc(l)}” and “${esc(r)}”, then says it out loud.</p>
       <div class="row" style="margin-top:8px"><button class="red big" id="toDial" ${chName(CH.dial)?'':'disabled'}>Clue given. Team, turn the dial →</button></div>`;
     else if(D.phase=='dial')ctl=`<p><b style="color:${T.c}">${esc(T.n)}</b>: talk it over and drag the needle (or use ← and → keys). The Psychic stays quiet.</p><div class="row"><button class="red big" id="lock">Lock in the dial</button></div>`;
-    else if(D.phase=='counter')ctl=`<p><b style="color:${C.c}">${esc(C.n)}</b>: is the target to the <b>left</b> or <b>right</b> of the needle? A right call steals 1 point.</p><div class="row"><button class="pri big" data-g="left">← Left</button><button class="pri big" data-g="right">Right →</button></div>`;
-    else{const x=D.res;ctl=`<p class="title-big" style="font-size:clamp(28px,4vw,44px)">${esc(T.n)} ${x.pts?`scores ${x.pts}!`:'misses.'}</p><p>${esc(C.n)} said ${D.guess}: ${x.steal?'correct, +1':'no steal'}.</p><div class="row"><button class="pri big" id="next">Next team →</button></div>`}
-    el.innerHTML=`<h2>Tinsel Dial</h2><p class="mute">Bullseye 4 (mustard), next ring 3 (pink), outer ring 2 (orange). Then the next team guesses left or right for a steal.</p>
+    else{const x=D.res;ctl=`<p class="title-big" style="font-size:clamp(28px,4vw,44px)">${esc(T.n)} ${x.pts?`scores ${x.pts}!`:'misses.'}</p><div class="row"><button class="pri big" id="next">Next team →</button></div>`}
+    el.innerHTML=`<h2>Tinsel Dial</h2><p class="mute">Bullseye 4 (mustard), next ring 3 (pink), outer ring 2 (orange).</p>
       <div class="card bare" style="margin-top:16px"><div class="dialwrap"><svg id="dial" viewBox="-10 -12 420 237" style="overflow:visible" role="slider" tabindex="0" aria-label="Dial" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(D.v*100)}"></svg>
       <div class="ends"><span class="kt">${esc(l)}</span><span class="kt">${esc(r)}</span></div></div>
       <div style="margin-top:18px">${ctl}</div></div>`;
@@ -717,9 +716,8 @@ function dialView(){
     const pk=$('#peek');if(pk){const on=e=>{e.preventDefault();D.peek=true;drawDial()},off=()=>{D.peek=false;drawDial()};pk.addEventListener('pointerdown',on);pk.addEventListener('pointerup',off);pk.addEventListener('pointerleave',off);pk.addEventListener('pointercancel',off);pk.addEventListener('keydown',e=>{if(e.key==' '||e.key=='Enter'){e.preventDefault();D.peek=true;drawDial()}});pk.addEventListener('keyup',off)}
     const sk=$('#skip');if(sk)sk.onclick=()=>{D.di++;newT();D.saw=false;draw()};
     const td=$('#toDial');if(td)td.onclick=D.go;
-    const lk=$('#lock');if(lk)lk.onclick=()=>{D.phase=S.teams.length>1?'counter':'reveal';if(D.phase=='reveal')score();draw()};
-    $$('[data-g]').forEach(b=>b.onclick=()=>{D.guess=b.dataset.g;score();D.phase='reveal';draw()});
-    const nx=$('#next');if(nx)nx.onclick=()=>{D.team=ct();chClear(CH.dial);D.di++;newT();D.v=.5;D.phase='psychic';D.guess=null;D.res=null;draw()};
+    const lk=$('#lock');if(lk)lk.onclick=()=>{D.phase='reveal';score();draw()};
+    const nx=$('#next');if(nx)nx.onclick=()=>{D.team=ct();chClear(CH.dial);D.di++;newT();D.v=.5;D.phase='psychic';D.res=null;draw()};
     if(D.phase=='dial'){
       const setFrom=e=>{const b=svg.getBoundingClientRect(),x=(e.clientX-b.left)/b.width*400,y=(e.clientY-b.top)/b.height*225;let a=Math.atan2(200-y,x-200);if(a<0)a=x<200?Math.PI:0;D.v=Math.min(1,Math.max(0,1-a/Math.PI));drawDial()};
       let drag=false;svg.onpointerdown=e=>{drag=true;svg.setPointerCapture(e.pointerId);setFrom(e)};svg.onpointermove=e=>drag&&setFrom(e);svg.onpointerup=()=>drag=false;
@@ -729,8 +727,7 @@ function dialView(){
   };
   function score(){
     const d=Math.abs(D.v-D.t),pts=d<=.025?4:d<=.075?3:d<=.125?2:0;
-    const steal=!!D.guess&&pts<4&&((D.guess=='left'&&D.t<D.v)||(D.guess=='right'&&D.t>D.v));
-    D.res={pts,steal};if(pts)award(D.team,pts,'Dial');if(steal)setTimeout(()=>award(ct(),1,'Steal'),900);
+    D.res={pts};if(pts)award(D.team,pts,'Dial');
   }
   function drawDial(){
     const svg=$('#dial');if(!svg)return;const s=dialSVG(D.t,D.v,D.peek||D.phase=='reveal');
@@ -1329,7 +1326,7 @@ $('#side').addEventListener('click',e=>{const a=e.target.closest('a.sl');if(a&&a
 function howto(){
   const G=[
    ['Backwards Carols','#reverse',['Record and reverse: the TV suggests a Speaker from the team whose turn it is. Press OK or choose someone else. Only then can they see the secret phrase, on their phone. They record it. The game plays it backwards.','A Mimic from the guessing team copies the backwards gibberish into the mic. The game flips their copy forwards, and their team guesses the phrase.','Right guess is 2 points. Another team can steal for 1.','Name that backwards carol: a classic carol plays in reverse. First team to shout the title gets 2.','With phones on, the Speaker and the Mimic record on their own phones and the TV plays it. Without them, record on the laptop. Allow the microphone when the browser asks.']],
-   ['Tinsel Dial','#dial',['The TV suggests a Psychic from the playing team. Press OK or choose someone else. Only then can they see the hidden target, on their phone, on a scale like Naughty to Nice.','The Psychic gives one clue that fits that spot, and the team drags the dial to where they think it is.','Bullseye 4 (mustard), next ring 3 (pink), outer ring 2 (orange).','The next team guesses whether the target is left or right of the dial for a 1-point steal.']],
+   ['Tinsel Dial','#dial',['The TV suggests a Psychic from the playing team. Press OK or choose someone else. Only then can they see the hidden target, on their phone, on a scale like Naughty to Nice.','The Psychic gives one clue that fits that spot, and the team drags the dial to where they think it is.','Bullseye 4 (mustard), next ring 3 (pink), outer ring 2 (orange). Then the next team takes its turn.']],
    ['Thumb Race','#texting',['One keyboard per round: TV remote, brick phone (tap a key several times per letter), predictive T9, then full keyboard. Untick rounds you want to skip.','With phones on, set up the round here and racers type on their own phones, all at once. Pick one racer per team, or tick Everyone races.','Without phones, each team sends one typist to the laptop per round, and each gets their own passage.','Ranked by letters per second, so a longer passage is no disadvantage. Best gets 3 points, then 2, then 1. Running out of time counts the letters typed so far.']],
    ['Jingle Brains','#trivia',['A Christmas question and four answers appear on the TV. Read it out loud.','Count “1, 2, 3” and every team holds up 1 to 4 fingers at the same time.','Reveal the answer, tap the teams that got it right, and each gets 1 point. An optional 20-second timer keeps things moving.']],
    ['Scribble Sleigh','#scribble',['The TV suggests a drawer from the playing team. Press OK or choose someone else. Only then can they see the secret word, on their phone.','The drawer draws it on paper, a whiteboard or this screen. No letters, numbers or talking.','Guess it within 60 seconds for 2 points. If time runs out, another team can steal for 1.']],
