@@ -17,7 +17,7 @@ if(process.env.RELAY=='local'){
 }
 const base=process.env.BASE||`http://localhost:${PORT}/`,errs=[];
 const check=(ok,what)=>{if(!ok)throw new Error('FAILED: '+what);console.log('ok  '+what)};
-const b=await chromium.launch();
+const b=await chromium.launch({args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']});
 const ctx=async o=>{const c=await b.newContext(o);await c.route(/fonts\.(googleapis|gstatic)/,r=>r.abort());if(relays)await c.addInitScript(r=>{window.XNET_RELAYS=r},relays);await c.addInitScript(()=>sessionStorage.setItem('gift-opened','1'));
   const p=await c.newPage();p.setDefaultTimeout(30000);p.on('pageerror',e=>errs.push(e.message));return p};
 const snap=async(p,n)=>shots&&p.screenshot({path:`${shots}/${n}.png`});
@@ -91,6 +91,20 @@ try{
     await tv.waitForSelector('#aw');const t=await tv.$$eval('.lb>div',d=>d.map(x=>x.textContent));check(t.length==run.length&&t.filter(x=>/\ds$/.test(x)).length==run.length-(dev=='qw'?1:0),`${dev} times reached the TV`);
     if(dev=='qw'){await snap(tv,'tv-race-results');await snap(run[0],'p-race-result')}
   }
+  // backwards carols: the Speaker and the Mimic record on their phones
+  await tv.evaluate(()=>location.hash='reverse');const sp=ph[2],mi=ph[1];
+  await sp.click('#rc');await sp.waitForSelector('#rb');await snap(sp,'p-speaker');
+  await sp.evaluate(()=>{const m=navigator.mediaDevices;m.real=m.getUserMedia;m.getUserMedia=async()=>{throw new DOMException('no','NotAllowedError')}});
+  await sp.click('#rb');await sp.waitForSelector('.help');check((await sp.textContent('.help')).includes('Settings'),'a blocked microphone explains how to fix it');await snap(sp,'p-mic-help');
+  await sp.evaluate(()=>{const m=navigator.mediaDevices;m.getUserMedia=m.real});
+  const record=async(p,ms)=>{await p.click('#rb');await p.waitForSelector('.recb.on');await p.waitForTimeout(ms);await p.click('#rb')};
+  await record(sp,3000);await tv.waitForSelector('#pa-rev');await sp.waitForFunction(()=>document.querySelector('#rb')?.textContent=='Record it again');check(true,'the Speaker’s recording reached the TV');
+  check(await tv.$eval('#wv-a',c=>{const g=c.getContext('2d'),d=g.getImageData(0,0,c.width,c.height).data;let n=0;for(let i=3;i<d.length;i+=4)n+=d[i]>0;return n>c.width*2}),'the recording has sound in it');
+  await mi.click('#rc');await mi.waitForSelector('#rp');await snap(mi,'p-mimic');await snap(tv,'tv-carols');await mi.click('#rp');await record(mi,9500).catch(()=>{});
+  await tv.waitForSelector('#pb-rev',{timeout:20000});check(true,'the Mimic’s full-length recording reached the TV');
+  check(await tv.evaluate(()=>{const c=new AudioContext(),b=c.createBuffer(1,48000,48000),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=.9*Math.sin(i/48000*440*6.283);const r=XMic.unpack(XMic.join(XMic.split(XMic.pack(b))),c).getChannelData(0);let e=0;for(let i=0;i<r.length;i++)e=Math.max(e,Math.abs(r[i]-d[i*3+1]));return r.length==16000&&e<.05}),'sound survives the trip');
+  await tv.click('#reset');await sp.waitForSelector('#rc');check(true,'the next round starts clean');
+  await tv.click('#rec-a');await tv.waitForSelector('#stop-a');await tv.waitForTimeout(800);await tv.click('#stop-a');await tv.waitForSelector('#pa-rev');check(true,'recording on the laptop still works');
   // backup: no phones
   await tv.evaluate(()=>location.hash='join');await tv.click('#poff');await tv.evaluate(()=>location.hash='trivia');await tv.waitForSelector('#trev');check(!(await tv.$('#phc'))&&(await tv.textContent('#app')).includes('fingers'),'with phones off, the TV version plays as before');
   await tv.evaluate(()=>location.hash='texting');await tv.click('[data-round="1"]');await tv.click('#startR');await tv.click('#go');await tv.click('[data-k="2"]');check((await tv.textContent('#lcd'))=='a','the laptop keypad still types one letter per click');

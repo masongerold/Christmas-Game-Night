@@ -345,6 +345,7 @@ body.tvmode .qr{width:min(36vh,340px)}body.tvmode .joinband{padding-inline:24px}
 
 <script src="net.js"></script>
 <script src="snow.js"></script>
+<script src="mic.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
@@ -596,10 +597,10 @@ function customView(){
 }
 
 /* ---- Backwards Carols ---- */
-const R={tab:'record',phrase:null,code:0,custQ:[],show:false,a:null,b:null,rec:null,carols:shuffle(CAROLS.map((_,i)=>i)),ci:0,title:false,team:0};
+const R={u:'',sp:null,mi:null,aud:{},tab:'record',phrase:null,code:0,custQ:[],show:false,a:null,b:null,rec:null,carols:shuffle(CAROLS.map((_,i)=>i)),ci:0,title:false,team:0};
 function reverseView(){
   const el=$('#app');
-  const newRound=()=>{R.show=false;if(R.custQ.length){R.phrase=R.custQ.shift();R.code=0}else{R.code=newCode();R.phrase=codePhrase(R.code)}};
+  const newRound=()=>{R.show=false;R.u=String(Math.random()).slice(2,12);if(R.custQ.length){R.phrase=R.custQ.shift();R.code=0}else{R.code=newCode();R.phrase=codePhrase(R.code)}};
   if(!R.phrase)newRound();
   const draw=()=>{
     el.innerHTML=`<div class="row" style="justify-content:space-between"><h2>Backwards Carols</h2></div>
@@ -617,12 +618,12 @@ function reverseView(){
   function drawRecord(){
     const p=$('#panel');
     p.innerHTML=`
-    <div class="step"><div class="num">1</div><div><h3>The Speaker gets a secret phrase</h3>${R.code?codeBox(R.code):`<p class="note small">This is one of your own phrases, so it has no phone code. Speaker: peek on the laptop while everyone looks away.</p>`}
+    <div class="step"><div class="num">1</div><div><h3>The Speaker gets a secret phrase</h3>${roleName('sp')?`<p class="phnote">${esc(roleName('sp'))} is the Speaker. The phrase is on their phone. <button data-free="sp">Pick someone else</button></p>`:`${phonesOn()?'<p class="phnote">Speaker: tap “I’ll be the Speaker” on your phone, and record there too.</p>':''}${R.code?codeBox(R.code):`<p class="note small">This is one of your own phrases, so it has no secret code. Speaker: ${phonesOn()?'use your phone, or ':''}peek on the laptop while everyone looks away.</p>`}`}
       <div class="secret ${R.show?'':'hidden-txt'}" id="phr">${esc(R.show?R.phrase:'secret phrase hidden')}</div>
       <div class="row"><button id="peek">${R.show?'Hide phrase':'No phone? Show it on the laptop'}</button><button id="newp">New phrase</button></div></div></div>
-    <div class="step"><div class="num">2</div><div><h3>Speaker records the phrase normally</h3><p class="mute">Say it clearly. The game flips it backwards.</p>${clipCtl('a','the Speaker')}
+    <div class="step"><div class="num">2</div><div><h3>Speaker records the phrase normally</h3><p class="mute">Say it clearly. The game flips it backwards.</p>${roleName('sp')&&!R.a?`<p class="phnote">Waiting for ${esc(roleName('sp'))} to record on their phone.</p>`:''}${clipCtl('a','the Speaker')}
       ${R.a?`<div class="row"><button class="pri" id="pa-rev">▶ Play it backwards</button><button id="pa-fwd">▶ Original</button></div>`:''}</div></div>
-    <div class="step"><div class="num">3</div><div><h3>The Mimic copies the backwards sound</h3><p class="mute">Someone from the guessing team listens to the backwards clip (play it as often as they like), then records their best impression of that gibberish.</p>${clipCtl('b','the Mimic')}
+    <div class="step"><div class="num">3</div><div><h3>The Mimic copies the backwards sound</h3><p class="mute">Someone from the guessing team listens to the backwards clip (play it as often as they like), then records their best impression of that gibberish.</p>${!R.a?'':roleName('mi')?`<p class="phnote">${esc(roleName('mi'))} is the Mimic${R.b?'':' and can record on their phone'}. <button data-free="mi">Pick someone else</button></p>`:phonesOn()?'<p class="phnote">Mimic: tap “I’ll be the Mimic” on your phone.</p>':''}${clipCtl('b','the Mimic')}
       ${R.b?`<div class="row"><button class="pri big" id="pb-rev">▶ Flip the Mimic back around</button><button id="pb-fwd">▶ Mimic as recorded</button></div><p class="mute small">Flipped back, the gibberish turns into a wobbly version of the phrase. The Mimic's team guesses it.</p>`:''}</div></div>
     <div class="step"><div class="num">4</div><div><h3>Reveal and score</h3><p class="mute">Right guess: 2 points to the guessing team. If they miss, another team can steal for 1.</p>
       <div class="row"><button id="reveal">Reveal phrase</button><button id="reset">Next round</button></div>${awardBtns(2,'Backwards')}${awardBtns(1,'Steal')}</div></div>
@@ -630,7 +631,8 @@ function reverseView(){
     $('#peek').onclick=()=>{R.show=!R.show;drawRecord()};
     $('#newp').onclick=()=>{newRound();drawRecord()};
     $('#reveal').onclick=()=>{R.show=true;drawRecord()};
-    $('#reset').onclick=()=>{stopAudio();R.a=R.b=null;newRound();drawRecord()};
+    $$('[data-free]').forEach(b=>b.onclick=()=>{R[b.dataset.free]=null;drawRecord()});
+    $('#reset').onclick=()=>{stopAudio();R.a=R.b=R.sp=R.mi=null;R.micErr=null;newRound();drawRecord()};
     for(const slot of ['a','b']){
       const r=$('#rec-'+slot);if(r)r.onclick=()=>startRec(slot);
       const s=$('#stop-'+slot);if(s)s.onclick=()=>R.rec&&R.rec.mr.stop();
@@ -639,27 +641,34 @@ function reverseView(){
     }
     if(R.a){$('#pa-rev').onclick=()=>play(R.a.rev);$('#pa-fwd').onclick=()=>play(R.a.buf)}
     if(R.b){$('#pb-rev').onclick=()=>play(R.b.rev);$('#pb-fwd').onclick=()=>play(R.b.buf)}
-    if(R.micBlocked)$('#micnote').innerHTML=micNote();
+    if(R.micErr)$('#micnote').innerHTML=micNote();
   }
   async function setClip(slot,ab){
     const buf=await new Promise((res,rej)=>{const p=ac().decodeAudioData(ab,res,rej);if(p&&p.then)p.then(res,rej)});
-    const t=trimBuf(buf);R[slot]={buf:t,rev:reverseBuf(t)};
+    putClip(slot,buf);
+  }
+  function putClip(slot,buf,id=''){
+    const t=trimBuf(buf);R[slot]={buf:t,rev:reverseBuf(t),id};R.micErr=null;
     if(slot=='a')R.b=null;
     drawRecord();
   }
+  R.put=putClip;
   async function startRec(slot){
     stopAudio();
+    /* If the browser neither asks nor refuses, say what to do instead of sitting there. */
+    const slow=setTimeout(()=>showMic({name:'Waiting'}),5000);
     try{
-      if(!navigator.mediaDevices||!window.MediaRecorder)throw new Error('no');
-      const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+      if(!navigator.mediaDevices||!window.MediaRecorder)throw Object.assign(new Error('no'),{name:'Unsupported'});
+      const stream=await navigator.mediaDevices.getUserMedia({audio:true});clearTimeout(slow);R.micErr=null;
       const mr=new MediaRecorder(stream),chunks=[];
       mr.ondataavailable=e=>e.data.size&&chunks.push(e.data);
       mr.onstop=async()=>{stream.getTracks().forEach(t=>t.stop());clearTimeout(R.rec&&R.rec.to);R.rec=null;
         try{await setClip(slot,await new Blob(chunks,{type:mr.mimeType}).arrayBuffer())}catch(e){toast('That recording came out empty. Try again.');drawRecord()}};
       mr.start();R.rec={mr,slot,to:setTimeout(()=>mr.state=='recording'&&mr.stop(),10000)};drawRecord();
-    }catch(e){R.micBlocked=true;drawRecord();$('#micnote').scrollIntoView({behavior:'smooth',block:'center'})}
+    }catch(e){clearTimeout(slow);showMic(e)}
   }
-  const micNote=()=>`<div class="note"><b>The microphone is blocked on this page.</b> If the browser asked to use the microphone, allow it and try again (in Chrome, use the icon at the left of the address bar). If you opened the game inside Claude, open the web link instead. Until then, record voice memos on a phone and upload them here, or play the backwards carols tab, which needs no mic.</div>`;
+  function showMic(e){if(view!='reverse'||R.tab!='record')return;R.micErr=e;drawRecord();$('#micnote').scrollIntoView({behavior:'smooth',block:'center'})}
+  const micNote=()=>`<div class="note"><b>The microphone isn't on yet.</b> ${esc(window.XMic?XMic.help(R.micErr):'Allow the microphone for this page, then try again.')} You can also ${phonesOn()?'record on a joined phone, ':''}upload a voice memo, or play Name that backwards carol, which needs no mic.</div>`;
   function drawCarols(){
     const p=$('#panel'),c=CAROLS[R.carols[R.ci]];
     p.innerHTML=`<p class="mute">The game plays a famous carol backwards. First team to shout the right title gets 2 points. Stuck? Play it slower, then forwards.</p>
@@ -674,6 +683,7 @@ function reverseView(){
     $('#cn').onclick=()=>{stopAudio();R.title=false;R.ci=(R.ci+1)%CAROLS.length;if(R.ci==0)R.carols=shuffle(R.carols);drawCarols()};
     $('#cx').onclick=stopAudio;
   }
+  redraw=()=>{if(R.tab=='record'&&!R.rec)drawRecord()};
   draw();
   cleanup=()=>{stopAudio();if(R.rec&&R.rec.mr.state=='recording')R.rec.mr.stop()};
 }
@@ -1081,6 +1091,8 @@ function writerFor(i){
   if(!m.length)return null;return Q.w[i]=m[Q.pi%m.length];
 }
 const writerName=i=>{const w=writerFor(i);return w?S.pl[w].n:''};
+/* backwards carols */
+const roleName=k=>P.room&&R[k]&&S.pl[R[k]]?S.pl[R[k]].n:'';
 /* scribble */
 const drawerName=()=>P.room&&SC.dr&&S.pl[SC.dr]?S.pl[SC.dr].n:'';
 function inkSeg(c,k,g){
@@ -1120,6 +1132,7 @@ function phoneState(){
     if(SC.phase=='drawing')g.end=Math.round(performance.timeOrigin+SC.t0+SC.lim*1000);
     if(SC.phase=='done'){g.got=SC.res.got;g.word=codeWord(SC.code)}
   }
+  else if(view=='reverse')g={k:'reverse',tab:R.tab,u:R.u,sp:roleName('sp')?R.sp:null,mi:roleName('mi')?R.mi:null,a:R.a?R.a.id||'tv':'',b:R.b?R.b.id||'tv':''};
   else if(view=='texting'){
     const dev=(AR()[X.r]||AR()[0]).dev;g={k:'texting',ph:X.phase,dev,n:DEV[dev].n};
     if(X.phase=='intro'&&X.onPhones)g.rc=raceIds();
@@ -1133,10 +1146,10 @@ function phonesTick(){
   if(P.acks.length)P.room.send({k:'ack',a:P.acks.splice(0,200)});
   const st=phoneState(),js=JSON.stringify(st),beat=now-P.lastT>4000;
   if(js!=P.last||beat){P.last=js;P.lastT=now;P.room.send({k:'s',sid:P.sid,t0:P.t0,now,s:st})}
-  const pv=view=='scribble'&&SC.phase!='done'&&drawerName()?{to:SC.dr,u:SC.code,w:codeWord(SC.code)}:null,pj=JSON.stringify(pv);
+  const pv=view=='scribble'&&SC.phase!='done'&&drawerName()?{to:SC.dr,u:SC.code,w:codeWord(SC.code)}:view=='reverse'&&roleName('sp')?{to:R.sp,u:R.u,w:R.phrase}:null,pj=JSON.stringify(pv);
   if(pv&&(pj!=P.priv||beat))P.room.send({k:'p',...pv});P.priv=pj;
   const on=phonesLive().map(([id])=>id).join();if(on!=P.on){P.on=on;phonesChip();
-    if(view=='join')redraw&&redraw();else if(view=='trivia'&&TQ.phase=='ask'&&!!$('#phc')!=phonesOn())redraw&&redraw();else if(view=='stuffers'&&Q.phase=='write'||view=='texting'&&X.phase=='intro')redraw&&redraw()}
+    if(view=='join')redraw&&redraw();else if(view=='trivia'&&TQ.phase=='ask'&&!!$('#phc')!=phonesOn())redraw&&redraw();else if(view=='reverse'||view=='stuffers'&&Q.phase=='write'||view=='texting'&&X.phase=='intro')redraw&&redraw()}
   const c=$('#phc');if(c&&c.textContent!=answeredText())c.textContent=answeredText();
 }
 function phonesChip(){
@@ -1184,6 +1197,20 @@ const DO={
     h.got=Math.max(0,Math.min(h.ph.length,m.n));h.fin=true;
     if(m.d&&Number.isFinite(m.t)){h.got=h.ph.length;h.time=Math.max(h.ph.length/25,Math.min(m.t/1000,(Date.now()-X.go)/1000+.5))}
   },
+  role(id,p,m){
+    if(!p||view!='reverse'||R.tab!='record'||m.u!==R.u||!['sp','mi'].includes(m.w)||m.w=='mi'&&!R.a||roleName(m.w)&&isLive(R[m.w])||R.sp==id&&m.w=='mi')return;
+    R[m.w]=id;redraw();
+  },
+  unrole(id,p,m){if(view=='reverse'&&['sp','mi'].includes(m.w)&&R[m.w]==id){R[m.w]=null;redraw()}},
+  replay(id,p,m){if(view=='reverse'&&R.mi==id&&R.a&&m.u===R.u&&!R.rec)play(R.a.rev)},
+  /* a recording arrives in pieces, in any order */
+  aud(id,p,m){
+    const role=m.s=='a'?'sp':m.s=='b'?'mi':'';
+    if(!p||!role||view!='reverse'||R[role]!=id||m.u!==R.u||m.s=='b'&&!R.a||!Number.isInteger(m.n)||m.n<1||m.n>16||!Number.isInteger(m.j)||m.j<0||m.j>=m.n||typeof m.d!='string'||m.d.length>24000||typeof m.c!='string')return;
+    let a=R.aud[id];if(!a||a.c!==m.c)a=R.aud[id]={c:m.c,p:Array(m.n).fill(null)};
+    if(m.j>=a.p.length)return;a.p[m.j]=m.d;if(a.p.includes(null))return;delete R.aud[id];
+    try{const b=XMic.unpack(XMic.join(a.p),ac());R.put(m.s,b,m.c);if(m.s=='a')play(R.a.rev);toast(m.s=='a'?`${p.n} is recorded. Here it is backwards!`:`${p.n} is recorded. Flip it when you're ready!`)}catch(e){toast("That recording didn't come through. Try again.")}
+  },
   hi(){P.lastT=0}
 };
 function phoneMsg(m,ch){
@@ -1220,7 +1247,7 @@ function joinView(){
     if(!P.room){
       el.innerHTML=`<h2>Play with phones</h2><p style="font-size:19px;max-width:36em">Guests scan a code with their camera and play on their own phones. No app and no account. Do this on the party laptop, because this screen becomes the TV.</p>
       <div class="row" style="margin-top:18px"><button class="pri big" id="pon">${P.opening?'Starting':'Start phones'}</button>${S.room&&Object.keys(S.pl||{}).length?'<button id="pnew">Start over with a new code</button>':''}</div>
-      <p class="mute" style="margin-top:18px">Phones work in Scribble Sleigh, Thumb Race, Jingle Brains and Stocking Stuffers. In the other games they can still open Secret peek.</p>`;
+      <p class="mute" style="margin-top:18px">Phones work in Scribble Sleigh, Thumb Race, Backwards Carols, Jingle Brains and Stocking Stuffers. In Tinsel Dial they can still open Secret peek.</p>`;
       const go=async f=>{const w=phonesOpen(f);draw();await w;if(view=='join')draw()};
       $('#pon').onclick=()=>go(false);if($('#pnew'))$('#pnew').onclick=()=>go(true);return;
     }
@@ -1251,7 +1278,7 @@ addEventListener('keydown',e=>{if(e.key=='Escape')closeSide()});
 $('#side').addEventListener('click',e=>{const a=e.target.closest('a.sl');if(a&&a.getAttribute('href')===location.hash)closeSide()});
 function howto(){
   const G=[
-   ['Backwards Carols','#reverse',['Record and reverse: the Speaker types the TV code into Secret peek on their phone to see a secret phrase, then records it. The game plays it backwards.','A Mimic from the guessing team copies the backwards gibberish into the mic. The game flips their copy forwards, and their team guesses the phrase.','Right guess is 2 points. Another team can steal for 1.','Name that backwards carol: a classic carol plays in reverse. First team to shout the title gets 2.','Allow the microphone when the browser asks. If it stays blocked, upload voice memos instead.']],
+   ['Backwards Carols','#reverse',['Record and reverse: the Speaker types the TV code into Secret peek on their phone to see a secret phrase, then records it. The game plays it backwards.','A Mimic from the guessing team copies the backwards gibberish into the mic. The game flips their copy forwards, and their team guesses the phrase.','Right guess is 2 points. Another team can steal for 1.','Name that backwards carol: a classic carol plays in reverse. First team to shout the title gets 2.','With phones on, the Speaker and the Mimic record on their own phones and the TV plays it. Without them, record on the laptop. Allow the microphone when the browser asks.']],
    ['Tinsel Dial','#dial',['The playing team picks a Psychic. The TV shows a secret code, and the Psychic types it into Secret peek on their own phone to see the hidden target on a scale (like Naughty to Nice).','The Psychic gives one clue that fits that spot, and the team drags the dial to where they think it is.','Bullseye 4 (mustard), next ring 3 (pink), outer ring 2 (orange).','The next team guesses whether the target is left or right of the dial for a 1-point steal.']],
    ['Thumb Race','#texting',['One keyboard per round: TV remote, brick phone (tap a key several times per letter), predictive T9, then full keyboard. Untick rounds you want to skip.','With phones on, set up the round here and racers type on their own phones, all at once. Pick one racer per team, or tick Everyone races.','Without phones, each team sends one typist to the laptop per round, and each gets their own passage.','Ranked by letters per second, so a longer passage is no disadvantage. Best gets 3 points, then 2, then 1. Running out of time counts the letters typed so far.']],
    ['Jingle Brains','#trivia',['A Christmas question and four answers appear on the TV. Read it out loud.','Count “1, 2, 3” and every team holds up 1 to 4 fingers at the same time.','Reveal the answer, tap the teams that got it right, and each gets 1 point. An optional 20-second timer keeps things moving.']],

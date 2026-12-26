@@ -67,6 +67,8 @@ body.racing #hd{display:none}
 .dpad{display:grid;grid-template-columns:repeat(3,min(27vw,110px));justify-content:center}.dpad button{min-height:min(62px,10vh);font-size:21px}#kb .ok{background-color:var(--y)}
 @media(max-height:600px){.rph{font-size:17px;line-height:1.3;padding:6px 14px}.abc div{padding:1px 0;font-size:18px}.dpad button{min-height:9vh}.keys button{min-height:10vh}.race .rt{padding:4px 14px}}
 #snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:18}#snow[hidden]{display:none}
+.recb{background-color:var(--pk);font-size:21px;min-height:88px}.recb.on{background-color:var(--y);color:var(--dk)}
+.help{background:var(--dk);padding:14px 16px;text-align:left;font-weight:800}
 body.drawing{overflow:hidden;position:fixed;inset:0;overscroll-behavior:none}
 </style>
 </head>
@@ -78,6 +80,7 @@ body.drawing{overflow:hidden;position:fixed;inset:0;overscroll-behavior:none}
 <script src="net.js"></script>
 <script src="keys.js"></script>
 <script src="snow.js"></script>
+<script src="mic.js"></script>
 <script>
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -148,7 +151,8 @@ function draw(){
   if(g.k=='trivia')return trivia(g,p,T);
   if(g.k=='stuffers')return stuffers(g,p,T);
   if(g.k=='scribble')return scribble(g,p,T);
-  if(g.k=='dial'||g.k=='reverse')return wait('peek-'+g.k,'Eyes up!','Watch the TV.',`<p style="margin-top:24px">${g.k=='dial'?'Are you the Psychic?':'Are you the Speaker?'}<br><a href="index.html#peek" target="_blank" rel="noopener">Open Secret peek</a> and type the code from the TV.</p>`);
+  if(g.k=='reverse')return reverse(g,p,T);
+  if(g.k=='dial')return wait('peek-'+g.k,'Eyes up!','Watch the TV.',`<p style="margin-top:24px">Are you the Psychic?<br><a href="index.html#peek" target="_blank" rel="noopener">Open Secret peek</a> and type the code from the TV.</p>`);
   if(g.k=='texting')return texting(g,p,T);
   wait('lobby',"You're in!",`${esc(p.n)}, look at the TV. The next game starts soon.`);
 }
@@ -240,6 +244,42 @@ function setupPad(u){
   $('#clr').onclick=()=>{e++;ink=[];cur=null;c.clearRect(0,0,cv.width,cv.height);tell({k:'clear',u,e})};
   $('#gt').onclick=()=>tell({k:'got',u});
   addEventListener('resize',size);size();
+}
+
+/* ---- Backwards Carols ---- */
+let rec={k:'',s:'idle'},recId=0;
+function reverse(g,p,T){
+  if(g.tab!='record')return wait('rvc','Listen!','Name that backwards carol. First team to shout the right title wins it.');
+  const nm=id=>st.pl[id]?st.pl[id].n:'',u=g.u,role=g.sp==me?'sp':g.mi==me?'mi':'';
+  if(role=='sp'&&!(g.b)||role=='mi'&&g.a&&!g.b||role=='mi'&&rec.s!='idle'&&rec.k==u+'mi'){
+    const slot=role=='sp'?'a':'b',k=u+role;if(rec.k!=k){rec.stop&&rec.stop();rec={k,s:'idle'};recId++}
+    if(rec.s=='sending'&&g[slot]===rec.c)rec.s='sent';
+    const w=role=='sp'?(priv&&priv.u===u?priv.w:null):'';if(w===null)return wait('rvw'+u,'Shhh!','Getting your secret phrase…');
+    const s=rec.s,btn={idle:'● Record',asking:'Asking for the microphone…',rec:'■ Tap to stop',sending:'Sending to the TV…',sent:'Record it again'}[s];
+    return show('rv'+k+s+(rec.err||''),`<div class="mid">${role=='sp'?`<p>${s=='sent'?'Sent! Listen to it backwards on the TV.':'Keep your screen hidden. Say this out of earshot:'}</p><div class="big" style="color:var(--y)">${kt(w)}</div>`
+      :`<div class="big">${kt(s=='sent'?'Sent!':'You’re up!'.replace('’',"'"))}</div><p style="font-size:21px;font-weight:800">${s=='sent'?'Now flip it on the TV and see if your team can guess it.':'Copy the backwards sound, gibberish and all.'}</p>`}
+      ${rec.err?`<p class="help" role="alert">${esc(rec.err)}</p>`:''}</div>
+      <div class="band stack"><button class="recb ${s=='rec'?'on':''}" id="rb" ${s=='asking'||s=='sending'?'disabled':''}>${btn}</button>${role=='mi'&&s!='rec'&&s!='sending'?'<button id="rp">Play it again on the TV</button>':''}${s=='idle'?`<button id="ru">Let someone else do it</button>`:''}</div>`,()=>{
+      $('#rb').onclick=()=>rec.s=='rec'?rec.stop():startRec(u,role,slot);
+      if($('#rp'))$('#rp').onclick=()=>tell({k:'replay',u});if($('#ru'))$('#ru').onclick=()=>tell({k:'unrole',w:role})});
+  }
+  const claim=(w,big,small,label)=>show('rvq'+u+w,`<div class="mid"><div class="big">${kt(big)}</div><p style="font-size:21px;font-weight:800">${small}</p></div><div class="band"><button class="pri" id="rc">${label}</button></div>`,()=>$('#rc').onclick=()=>tell({k:'role',w,u}));
+  if(!g.a&&!g.sp)return claim('sp','Who talks?','One person records a secret phrase, and the TV plays it backwards.','I’ll be the Speaker');
+  if(g.a&&!g.b&&!g.mi&&!role)return claim('mi','Who copies?','Someone on the guessing team copies the backwards sound.','I’ll be the Mimic');
+  if(g.b)return wait('rvg'+u,'Guess!','Listen to the TV. What was the phrase?');
+  wait('rvx'+u+!!g.a+(g.a?g.mi:g.sp),'Listen up!',g.a?(g.mi?`${esc(nm(g.mi))} is copying the backwards sound.`:'Listen to the TV.'):`${esc(nm(g.sp))} is recording a secret phrase.`);
+}
+async function startRec(u,role,slot){
+  const n=++recId,mineStill=()=>n==recId,set=o=>{if(mineStill()){Object.assign(rec,o);draw()}};
+  set({s:'asking',err:''});const slow=setTimeout(()=>{if(rec.s=='asking')set({err:XMic.help({name:'Waiting'})})},5000);
+  try{
+    const r=await XMic.record(9000);clearTimeout(slow);if(!mineStill()){r.stop();return}
+    set({s:'rec',err:'',stop:r.stop});buzz();
+    const buf=await r.clip;if(!mineStill())return;if(buf.duration<.3)throw Object.assign(new Error('Empty'),{name:'Empty'});
+    const parts=XMic.split(XMic.pack(buf)),c=XNet.id();set({s:'sending',c});
+    parts.forEach((d,j)=>setTimeout(()=>mineStill()&&tell({k:'aud',u,s:slot,c,n:parts.length,j,d}),j*90));
+    setTimeout(()=>{if(rec.s=='sending'&&rec.c==c)set({s:'idle',err:"That didn't reach the TV. Check your connection and record it again."})},25000);
+  }catch(e){clearTimeout(slow);set({s:'idle',err:XMic.help(e)})}
 }
 
 /* ---- Thumb Race ---- */
