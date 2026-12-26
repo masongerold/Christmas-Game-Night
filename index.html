@@ -293,6 +293,7 @@ body:has(#modal .champ) #snow{z-index:55}
 body.tvmode .lane{padding-inline:24px}
 .lanes.many{grid-template-columns:1fr 1fr}.lanes.many .lane{font-size:18px;padding:9px 24px}
 .joinchip{flex:none;display:flex;gap:8px;align-items:center;background:var(--lt);color:var(--dk);text-decoration:none;font-weight:900;padding:8px 12px;border-radius:4px;font-size:17px;white-space:nowrap}
+.pick{margin:10px 0}.pick .title-big{margin:6px 0 10px}.pick select,.pick #pknm{font-size:20px;min-height:52px}
 .joinchip[hidden]{display:none}.joinchip b{letter-spacing:.08em}
 .joinband{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px 40px;align-items:center;padding:26px max(20px,calc(50vw - 600px));background-color:var(--pu);background-image:var(--knit)}
 .qr{background:#fff;padding:14px;width:min(46vh,380px);max-width:100%;line-height:0}.qr svg{width:100%;height:auto;display:block}
@@ -601,7 +602,7 @@ const R={u:'',sp:null,mi:null,aud:{},tab:'record',phrase:null,code:0,custQ:[],sh
 function reverseView(){
   const el=$('#app');
   const newRound=()=>{R.show=false;R.u=String(Math.random()).slice(2,12);if(R.custQ.length){R.phrase=R.custQ.shift();R.code=0}else{R.code=newCode();R.phrase=codePhrase(R.code)}};
-  if(!R.phrase)newRound();
+  R.fresh=newRound;if(!R.phrase)newRound();if(R.team>=S.teams.length)R.team=0;
   const draw=()=>{
     el.innerHTML=`<div class="row" style="justify-content:space-between"><h2>Backwards Carols</h2></div>
     <div class="tabs" role="tablist"><button role="tab" data-tab="record" class="${R.tab=='record'?'on':''}">Record and reverse</button><button role="tab" data-tab="carols" class="${R.tab=='carols'?'on':''}">Name that backwards carol</button></div>
@@ -618,21 +619,21 @@ function reverseView(){
   function drawRecord(){
     const p=$('#panel');
     p.innerHTML=`
-    <div class="step"><div class="num">1</div><div><h3>The Speaker gets a secret phrase</h3>${roleName('sp')?`<p class="phnote">${esc(roleName('sp'))} is the Speaker. The phrase is on their phone. <button data-free="sp">Pick someone else</button></p>`:`${phonesOn()?'<p class="phnote">Speaker: tap “I’ll be the Speaker” on your phone, and record there too.</p>':''}${R.code?codeBox(R.code):`<p class="note small">This is one of your own phrases, so it has no secret code. Speaker: ${phonesOn()?'use your phone, or ':''}peek on the laptop while everyone looks away.</p>`}`}
-      <div class="secret ${R.show?'':'hidden-txt'}" id="phr">${esc(R.show?R.phrase:'secret phrase hidden')}</div>
-      <div class="row"><button id="peek">${R.show?'Hide phrase':'No phone? Show it on the laptop'}</button><button id="newp">New phrase</button></div></div></div>
+    <div class="step"><div class="num">1</div><div><h3>The Speaker gets a secret phrase</h3>${chooser(CH.reverse)}${R.tv?R.code?codeBox(R.code):`<p class="note small">This is one of your own phrases, so it has no secret code. Speaker: peek here while everyone looks away.</p>`:''}
+      ${R.tv||R.show?`<div class="secret ${R.show?'':'hidden-txt'}" id="phr">${esc(R.show?R.phrase:'secret phrase hidden')}</div>`:''}
+      <div class="row">${R.tv?`<button id="peek">${R.show?'Hide phrase':'Show it on this screen'}</button>`:''}<button id="newp">New phrase</button></div></div></div>
     <div class="step"><div class="num">2</div><div><h3>Speaker records the phrase normally</h3><p class="mute">Say it clearly. The game flips it backwards.</p>${roleName('sp')&&!R.a?`<p class="phnote">Waiting for ${esc(roleName('sp'))} to record on their phone.</p>`:''}${clipCtl('a','the Speaker')}
       ${R.a?`<div class="row"><button class="pri" id="pa-rev">▶ Play it backwards</button><button id="pa-fwd">▶ Original</button></div>`:''}</div></div>
     <div class="step"><div class="num">3</div><div><h3>The Mimic copies the backwards sound</h3><p class="mute">Someone from the guessing team listens to the backwards clip (play it as often as they like), then records their best impression of that gibberish.</p>${!R.a?'':roleName('mi')?`<p class="phnote">${esc(roleName('mi'))} is the Mimic${R.b?'':' and can record on their phone'}. <button data-free="mi">Pick someone else</button></p>`:phonesOn()?'<p class="phnote">Mimic: tap “I’ll be the Mimic” on your phone.</p>':''}${clipCtl('b','the Mimic')}
       ${R.b?`<div class="row"><button class="pri big" id="pb-rev">▶ Flip the Mimic back around</button><button id="pb-fwd">▶ Mimic as recorded</button></div><p class="mute small">Flipped back, the gibberish turns into a wobbly version of the phrase. The Mimic's team guesses it.</p>`:''}</div></div>
     <div class="step"><div class="num">4</div><div><h3>Reveal and score</h3><p class="mute">Right guess: 2 points to the guessing team. If they miss, another team can steal for 1.</p>
-      <div class="row"><button id="reveal">Reveal phrase</button><button id="reset">Next round</button></div>${awardBtns(2,'Backwards')}${awardBtns(1,'Steal')}</div></div>
+      <div class="row"><button id="reveal" ${chName(CH.reverse)||R.a?'':'disabled'}>Reveal phrase</button><button id="reset">Next round</button></div>${awardBtns(2,'Backwards')}${awardBtns(1,'Steal')}</div></div>
     <div id="micnote"></div>`;
-    $('#peek').onclick=()=>{R.show=!R.show;drawRecord()};
+    chBind(CH.reverse,drawRecord);if($('#peek'))$('#peek').onclick=()=>{R.show=!R.show;drawRecord()};
     $('#newp').onclick=()=>{newRound();drawRecord()};
     $('#reveal').onclick=()=>{R.show=true;drawRecord()};
-    $$('[data-free]').forEach(b=>b.onclick=()=>{R[b.dataset.free]=null;drawRecord()});
-    $('#reset').onclick=()=>{stopAudio();R.a=R.b=R.sp=R.mi=null;R.micErr=null;newRound();drawRecord()};
+    $$('[data-free]').forEach(b=>b.onclick=()=>{R.mi=null;drawRecord()});
+    $('#reset').onclick=()=>{stopAudio();R.a=R.b=R.mi=null;chClear(CH.reverse);R.team=(R.team+1)%S.teams.length;R.micErr=null;newRound();drawRecord()};
     for(const slot of ['a','b']){
       const r=$('#rec-'+slot);if(r)r.onclick=()=>startRec(slot);
       const s=$('#stop-'+slot);if(s)s.onclick=()=>R.rec&&R.rec.mr.stop();
@@ -697,13 +698,13 @@ function dialView(){
   if(!D.code)newT();
   const ct=()=>(D.team+1)%S.teams.length;
   const draw=()=>{
-    if(D.team>=S.teams.length)D.team=0;
+    if(D.team>=S.teams.length)D.team=0;redraw=()=>{if(D.phase=='psychic'&&!D.peek)draw()};D.go=()=>{if(D.phase!='psychic')return;D.peek=false;D.phase='dial';draw()};
     const T=S.teams[D.team],C=S.teams[ct()],[l,r]=card();
     let ctl='';
-    if(D.phase=='psychic')ctl=`<p><b style="color:${T.c}">${esc(T.n)}</b>: pick a Psychic. The Psychic checks the target on their phone.</p>${codeBox(D.code)}
-      <div class="row"><button id="peek">No phone? Hold here to peek on the laptop</button><button id="skip">Different card</button></div>
+    if(D.phase=='psychic')ctl=`${chooser(CH.dial)}${D.tv?codeBox(D.code):''}
+      <div class="row">${D.tv?'<button id="peek">No phone? Hold here to peek on this screen</button>':''}<button id="skip">Different card</button></div>
       <p class="mute small">The Psychic thinks of a clue that sits at that spot between “${esc(l)}” and “${esc(r)}”, then says it out loud.</p>
-      <div class="row" style="margin-top:8px"><button class="red big" id="toDial">Clue given. Team, turn the dial →</button></div>`;
+      <div class="row" style="margin-top:8px"><button class="red big" id="toDial" ${chName(CH.dial)?'':'disabled'}>Clue given. Team, turn the dial →</button></div>`;
     else if(D.phase=='dial')ctl=`<p><b style="color:${T.c}">${esc(T.n)}</b>: talk it over and drag the needle (or use ← and → keys). The Psychic stays quiet.</p><div class="row"><button class="red big" id="lock">Lock in the dial</button></div>`;
     else if(D.phase=='counter')ctl=`<p><b style="color:${C.c}">${esc(C.n)}</b>: is the target to the <b>left</b> or <b>right</b> of the needle? A right call steals 1 point.</p><div class="row"><button class="pri big" data-g="left">← Left</button><button class="pri big" data-g="right">Right →</button></div>`;
     else{const x=D.res;ctl=`<p class="title-big" style="font-size:clamp(28px,4vw,44px)">${esc(T.n)} ${x.pts?`scores ${x.pts}!`:'misses.'}</p><p>${esc(C.n)} said ${D.guess}: ${x.steal?'correct, +1':'no steal'}.</p><div class="row"><button class="pri big" id="next">Next team →</button></div>`}
@@ -711,14 +712,14 @@ function dialView(){
       <div class="card bare" style="margin-top:16px"><div class="dialwrap"><svg id="dial" viewBox="-10 -12 420 237" style="overflow:visible" role="slider" tabindex="0" aria-label="Dial" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(D.v*100)}"></svg>
       <div class="ends"><span class="kt">${esc(l)}</span><span class="kt">${esc(r)}</span></div></div>
       <div style="margin-top:18px">${ctl}</div></div>`;
-    drawDial();
+    drawDial();if(D.phase=='psychic')chBind(CH.dial,draw);
     const svg=$('#dial');
     const pk=$('#peek');if(pk){const on=e=>{e.preventDefault();D.peek=true;drawDial()},off=()=>{D.peek=false;drawDial()};pk.addEventListener('pointerdown',on);pk.addEventListener('pointerup',off);pk.addEventListener('pointerleave',off);pk.addEventListener('pointercancel',off);pk.addEventListener('keydown',e=>{if(e.key==' '||e.key=='Enter'){e.preventDefault();D.peek=true;drawDial()}});pk.addEventListener('keyup',off)}
-    const sk=$('#skip');if(sk)sk.onclick=()=>{D.di++;newT();draw()};
-    const td=$('#toDial');if(td)td.onclick=()=>{D.peek=false;D.phase='dial';draw()};
+    const sk=$('#skip');if(sk)sk.onclick=()=>{D.di++;newT();D.saw=false;draw()};
+    const td=$('#toDial');if(td)td.onclick=D.go;
     const lk=$('#lock');if(lk)lk.onclick=()=>{D.phase=S.teams.length>1?'counter':'reveal';if(D.phase=='reveal')score();draw()};
     $$('[data-g]').forEach(b=>b.onclick=()=>{D.guess=b.dataset.g;score();D.phase='reveal';draw()});
-    const nx=$('#next');if(nx)nx.onclick=()=>{D.team=ct();D.di++;newT();D.v=.5;D.phase='psychic';D.guess=null;D.res=null;draw()};
+    const nx=$('#next');if(nx)nx.onclick=()=>{D.team=ct();chClear(CH.dial);D.di++;newT();D.v=.5;D.phase='psychic';D.guess=null;D.res=null;draw()};
     if(D.phase=='dial'){
       const setFrom=e=>{const b=svg.getBoundingClientRect(),x=(e.clientX-b.left)/b.width*400,y=(e.clientY-b.top)/b.height*225;let a=Math.atan2(200-y,x-200);if(a<0)a=x<200?Math.PI:0;D.v=Math.min(1,Math.max(0,1-a/Math.PI));drawDial()};
       let drag=false;svg.onpointerdown=e=>{drag=true;svg.setPointerCapture(e.pointerId);setFrom(e)};svg.onpointermove=e=>drag&&setFrom(e);svg.onpointerup=()=>drag=false;
@@ -1015,16 +1016,16 @@ function scribbleView(){
   if(!SC.code)SC.code=newCode();
   if(SC.team>=S.teams.length)SC.team=0;
   const word=()=>codeWord(SC.code);
-  SC.go=()=>{if(SC.phase!='ready')return;SC.ink=[];SC.e=0;SC.phase='drawing';SC.t0=performance.now();draw()};SC.end=end;
+  SC.go=()=>{if(SC.phase!='ready'||!chName(CH.scribble))return;SC.ink=[];SC.e=0;SC.phase='drawing';SC.t0=performance.now();draw()};SC.end=end;
   const draw=()=>{
     cancelAnimationFrame(raf);
     const T=S.teams[SC.team];
     let body='';
-    if(SC.phase=='ready')body=`<p><b style="color:var(--y)">${esc(T.n)}</b>: pick a drawer. Everyone on ${esc(T.n)} guesses. Other teams stay quiet until the steal.</p>${drawerName()?`<p style="font-size:26px;font-weight:900">${esc(drawerName())} is drawing on their phone. The word is on their screen.</p>`:`${phonesOn()?`<p class="phnote">Drawer: tap “I’ll draw” on your phone. No phone? Use the code below.</p>`:''}${codeBox(SC.code)}
-      <p class="small mute">On their phone the drawer picks <b>Drawing word</b> in Secret peek.</p>`}
-      <div class="row"><button id="speek">${SC.peek?esc(word()):'No phone? Hold here to peek'}</button><button id="snew">Different word</button>
-      <label class="row small" ${drawerName()?'hidden style="display:none"':''}><input type="checkbox" id="sscreen" ${SC.screen?'checked':''} style="width:22px;min-height:22px"> Draw on this screen instead of paper</label></div>
-      <div class="row" style="margin-top:14px"><button class="pri big" id="sgo">Start 60 seconds</button></div>`;
+    if(SC.phase=='ready')body=`<p>Everyone on <b style="color:var(--y)">${esc(T.n)}</b> guesses. Other teams stay quiet until the steal.</p>${chooser(CH.scribble)}
+      ${SC.tv?`${codeBox(SC.code)}<p class="small mute">On their phone the drawer picks <b>Drawing word</b> in Secret peek.</p>
+      <div class="row"><button id="speek">No phone? Hold here to peek</button><button id="snew">Different word</button>
+      <label class="row small"><input type="checkbox" id="sscreen" ${SC.screen?'checked':''} style="width:22px;min-height:22px"> Draw on this screen instead of paper</label></div>`:''}
+      <div class="row" style="margin-top:14px"><button class="pri big" id="sgo" ${chName(CH.scribble)?'':'disabled'}>Start 60 seconds</button></div>`;
     else if(SC.phase=='drawing'&&drawerName())body=`<div class="livedraw"><canvas id="live" aria-label="Live drawing"></canvas><div><div class="bigclock" id="sclock">${SC.lim}</div><p class="center" style="font-size:24px;font-weight:900">${esc(drawerName())} is drawing. ${esc(T.n)}, shout your guesses!</p><div class="row" style="margin-top:14px;justify-content:center"><button class="pri big" id="sgot">We got it!</button><button class="red big" id="sstop">Time's up</button></div></div></div>`;
     else if(SC.phase=='drawing')body=`<div class="bigclock" id="sclock">${SC.lim}</div>
       ${SC.screen?`<canvas class="drawpad" id="pad" aria-label="Drawing area"></canvas><div class="pens" style="margin-top:10px">${['#2b1145','#d92b78','#1f4fa8','#c9470f','#5b2a86'].map(c=>`<button class="pen" style="--pc:${c}" data-pen="${c}" aria-label="Pen colour" aria-pressed="${SC.pen==c}"></button>`).join('')}<button id="sclear">Clear</button></div>`:`<p class="center" style="font-size:22px;font-weight:900">Draw on paper or the whiteboard. No letters, numbers or talking!</p>`}
@@ -1036,16 +1037,16 @@ function scribbleView(){
     el.innerHTML=`<h2>Scribble Sleigh</h2><p class="mute">The drawer gets a secret word on their phone and draws it. Their team has 60 seconds to guess: 2 points. If time runs out, another team can steal for 1.</p><div class="card bare" style="margin-top:10px">${body}</div>`;
     if($('#live'))inkAll();
     if(SC.phase=='ready'){
+      chBind(CH.scribble,draw);$('#sgo').onclick=SC.go;if(!SC.tv)return;
       const pk=$('#speek'),on=e=>{e.preventDefault();SC.peek=true;pk.textContent=word()},off=()=>{SC.peek=false;pk.textContent='No phone? Hold here to peek'};
       pk.addEventListener('pointerdown',on);pk.addEventListener('pointerup',off);pk.addEventListener('pointerleave',off);pk.addEventListener('pointercancel',off);
       $('#snew').onclick=()=>{SC.code=newCode();draw()};
       $('#sscreen').onchange=e=>SC.screen=e.target.checked;
-      $('#sgo').onclick=SC.go;
     }else if(SC.phase=='drawing'){
       const tick=()=>{const l=SC.lim-(performance.now()-SC.t0)/1000,c=$('#sclock');if(!c)return;if(l<=0){beep();end(false);return}c.textContent=Math.ceil(l);c.classList.toggle('low',l<10);raf=requestAnimationFrame(tick)};tick();
       $('#sgot').onclick=()=>end(true);$('#sstop').onclick=()=>end(false);
       if($('#pad'))setupPad();
-    }else{$('#snext').onclick=()=>{SC.team=(SC.team+1)%S.teams.length;SC.code=newCode();SC.phase='ready';SC.res=null;SC.dr=null;SC.ink=[];draw()}}
+    }else{$('#snext').onclick=()=>{SC.team=(SC.team+1)%S.teams.length;SC.code=newCode();SC.phase='ready';SC.res=null;chClear(CH.scribble);SC.ink=[];draw()}}
   };
   function end(got){if(SC.phase!='drawing')return;cancelAnimationFrame(raf);const secs=Math.round((performance.now()-SC.t0)/1000);SC.res={got,secs};SC.phase='done';if(got)award(SC.team,2,'Scribble');draw()}
   function setupPad(){
@@ -1105,6 +1106,49 @@ function inkAll(){
   cv.width=cv.height=w;const c=cv.getContext('2d');SC.ink.forEach(g=>inkSeg(c,w/1000,g));
 }
 
+/* ---------------- who gets to know the secret ----------------
+   The secret stays locked until the host confirms a player. The game suggests whoever on the team has
+   had the fewest turns. With phones, only that player's phone can reveal it. Without, it unlocks here. */
+const CH={
+  reverse:{o:R,f:'sp',role:'Speaker',team:()=>R.team,renew:()=>R.fresh()},
+  dial:{o:D,f:'ps',role:'Psychic',team:()=>D.team,renew:()=>{D.code=newCode();D.t=dialT(D.code)}},
+  scribble:{o:SC,f:'dr',role:'drawer',team:()=>SC.team,renew:()=>{SC.code=newCode()}}
+};
+const turns=()=>S.turns||(S.turns={});
+const chPhone=G=>P.room&&G.o[G.f]&&S.pl[G.o[G.f]]?S.pl[G.o[G.f]].n:'';
+const chName=G=>chPhone(G)||(G.o.tv?G.o.tv:'');
+const chPhones=G=>teamPhones(G.team()).map(([id])=>id);
+const roster=G=>((S.teams[G.team()]||{}).m||[]);
+const fewest=(l,k=x=>x)=>[...l].sort((a,b)=>(turns()[k(a)]||0)-(turns()[k(b)]||0))[0];
+function chSuggest(G){const l=chPhones(G);if(G.o.sug=='tv'||l.includes(G.o.sug))return G.o.sug;return l.length?fewest(l):'tv'}
+function chClear(G){Object.assign(G.o,{[G.f]:null,tv:null,sug:null,saw:false,used:null})}
+function chooser(G){
+  const T=S.teams[G.team()]||S.teams[0],n=chName(G);
+  if(n)return`<div class="pick"><p class="phnote">${esc(n)} is the ${G.role}. ${chPhone(G)?G.o.saw?'They have seen the secret.':'Only their phone can reveal it.':'Everyone else, look away from the screen.'} <button id="pkch">Change</button></p></div>`;
+  const s=chSuggest(G),l=chPhones(G),m=roster(G),who=s=='tv'?'':S.pl[s].n;
+  return`<div class="pick"><p style="font-size:20px;font-weight:900">Locked. Who is the ${G.role} for ${esc(T.n)}?</p>
+    ${who?`<div class="title-big">${esc(who)}</div>`:''}
+    <div class="row">${who?'':m.length?`<select id="pknm" aria-label="Player">${m.map(x=>`<option${x==fewest(m,y=>'n:'+y)?' selected':''}>${esc(x)}</option>`).join('')}</select>`:`<input id="pknm" maxlength="18" placeholder="Player's name" aria-label="Player's name" autocomplete="off">`}
+    <button class="pri big" id="pkok">OK, unlock</button>
+    ${l.length?`<label class="row"><span>or choose</span><select id="pksel" aria-label="Choose someone else">${l.map(id=>`<option value="${id}"${id==s?' selected':''}>${esc(S.pl[id].n)}</option>`).join('')}<option value="tv"${s=='tv'?' selected':''}>Someone without a phone</option></select></label>`:''}</div></div>`;
+}
+function chBind(G,draw){
+  const o=G.o,ok=$('#pkok'),sel=$('#pksel'),ch=$('#pkch'),nm=$('#pknm');
+  if(sel)sel.onchange=()=>{o.sug=sel.value;sel.blur();draw()};
+  if(ok)ok.onclick=()=>{
+    const s=chSuggest(G);
+    if(s=='tv'){const v=nm.value.trim();if(!v){toast("Type the player's name first");nm.focus();return}o.tv=v;o.used='n:'+v}else{o[G.f]=s;o.used=s}
+    turns()[o.used]=(turns()[o.used]||0)+1;o.saw=false;save();draw();
+  };
+  if(nm&&nm.tagName=='INPUT')nm.onkeydown=e=>{if(e.key=='Enter')ok.click()};
+  if(ch)ch.onclick=()=>{chDrop(G);draw()};
+}
+/* Someone who may already know the secret takes it with them, so the next player gets a new one. */
+function chDrop(G){
+  const o=G.o,was=o.used;if(was)turns()[was]=Math.max(0,(turns()[was]||0)-1);
+  if(o.saw||o.tv)G.renew();const next=chPhones(G).filter(id=>id!=was);chClear(G);if(next.length)o.sug=fewest(next);save();
+}
+
 /* thumb race: everyone types at once, and each phone times itself */
 const teamPhones=i=>phonesLive().filter(([,p])=>p.t==i);
 function racerFor(i){
@@ -1115,6 +1159,7 @@ const raceIds=()=>X.all?phonesLive().map(([id])=>id):S.teams.map((t,i)=>racerFor
 const racer=id=>view=='texting'&&X.phase=='race'?X.turns.find(h=>h.pid==id&&!h.fin):null;
 const teamRates=()=>{const g={};X.turns.forEach(h=>(g[h.team]=g[h.team]||[]).push(h.rate));return Object.entries(g).map(([t,a])=>({team:+t,rate:a.reduce((x,y)=>x+y,0)/a.length})).sort((a,b)=>b.rate-a.rate)};
 
+const chState=G=>({tm:G.team(),tv:chPhone(G)?'':G.o.tv||'',sg:chName(G)?null:chSuggest(G)});
 function phoneState(){
   let g={k:view};
   if(view=='trivia'&&TQ.deck.length){
@@ -1128,11 +1173,12 @@ function phoneState(){
       g.o=Q.order.map(txt);g.own=S.teams.map((t,i)=>Q.order.indexOf(i));g.voted=Object.fromEntries(Object.entries(Q.pv).map(([p,id])=>[p,Q.order.indexOf(id)]));
       if(Q.phase=='results'){const m=Math.max(0,...Q.order.map(votesFor));g.win=m?Q.order.filter(id=>votesFor(id)==m).map(txt):[];delete g.o}}
   }else if(view=='scribble'){
-    g={k:'scribble',u:SC.code,ph:SC.phase,team:SC.team,dr:drawerName()?SC.dr:null};
+    g={k:'scribble',u:SC.code,ph:SC.phase,team:SC.team,dr:drawerName()?SC.dr:null,...chState(CH.scribble)};
     if(SC.phase=='drawing')g.end=Math.round(performance.timeOrigin+SC.t0+SC.lim*1000);
     if(SC.phase=='done'){g.got=SC.res.got;g.word=codeWord(SC.code)}
   }
-  else if(view=='reverse')g={k:'reverse',tab:R.tab,u:R.u,sp:roleName('sp')?R.sp:null,mi:roleName('mi')?R.mi:null,a:R.a?R.a.id||'tv':'',b:R.b?R.b.id||'tv':''};
+  else if(view=='reverse')g={k:'reverse',tab:R.tab,u:R.u,...chState(CH.reverse),sp:roleName('sp')?R.sp:null,mi:roleName('mi')?R.mi:null,a:R.a?R.a.id||'tv':'',b:R.b?R.b.id||'tv':''};
+  else if(view=='dial'){const [l,r]=D.deck[D.di%D.deck.length];g={k:'dial',u:D.di+'-'+D.code,ph:D.phase,team:D.team,ps:chPhone(CH.dial)?D.ps:null,l,r,...chState(CH.dial)};if(D.phase=='reveal')g.pts=D.res.pts}
   else if(view=='texting'){
     const dev=(AR()[X.r]||AR()[0]).dev;g={k:'texting',ph:X.phase,dev,n:DEV[dev].n};
     if(X.phase=='intro'&&X.onPhones)g.rc=raceIds();
@@ -1146,10 +1192,12 @@ function phonesTick(){
   if(P.acks.length)P.room.send({k:'ack',a:P.acks.splice(0,200)});
   const st=phoneState(),js=JSON.stringify(st),beat=now-P.lastT>4000;
   if(js!=P.last||beat){P.last=js;P.lastT=now;P.room.send({k:'s',sid:P.sid,t0:P.t0,now,s:st})}
-  const pv=view=='scribble'&&SC.phase!='done'&&drawerName()?{to:SC.dr,u:SC.code,w:codeWord(SC.code)}:view=='reverse'&&roleName('sp')?{to:R.sp,u:R.u,w:R.phrase}:null,pj=JSON.stringify(pv);
+  const pv=view=='scribble'&&SC.phase!='done'&&drawerName()?{to:SC.dr,u:SC.code,w:codeWord(SC.code)}:view=='reverse'&&roleName('sp')?{to:R.sp,u:R.u,w:R.phrase}:view=='dial'&&D.phase!='reveal'&&chPhone(CH.dial)?{to:D.ps,u:D.di+'-'+D.code,w:D.t}:null,pj=JSON.stringify(pv);
   if(pv&&(pj!=P.priv||beat))P.room.send({k:'p',...pv});P.priv=pj;
   const on=phonesLive().map(([id])=>id).join();if(on!=P.on){P.on=on;phonesChip();
-    if(view=='join')redraw&&redraw();else if(view=='trivia'&&TQ.phase=='ask'&&!!$('#phc')!=phonesOn())redraw&&redraw();else if(view=='reverse'||view=='stuffers'&&Q.phase=='write'||view=='texting'&&X.phase=='intro')redraw&&redraw()}
+    /* leave the TV alone while the host is typing or picking from a list */
+    if(/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)){P.on=null}
+    else if(view=='join')redraw&&redraw();else if(view=='trivia'&&TQ.phase=='ask'&&!!$('#phc')!=phonesOn())redraw&&redraw();else if(CH[view]&&!(view=='scribble'&&SC.phase!='ready')||view=='stuffers'&&Q.phase=='write'||view=='texting'&&X.phase=='intro')redraw&&redraw()}
   const c=$('#phc');if(c&&c.textContent!=answeredText())c.textContent=answeredText();
 }
 function phonesChip(){
@@ -1165,7 +1213,7 @@ const DO={
     if(taken(n)){let i=2;while(taken(n+' '+i))i++;n+=' '+i}
     S.pl[id]={n,t:p&&S.teams[p.t]?p.t:rosterTeam(n)};save();if(view=='join')redraw();
   },
-  team(id,p,m){if(!p||!Number.isInteger(m.t)||!S.teams[m.t])return;if(SC.dr==id&&SC.phase!='done')return;p.t=m.t;save();if(view=='join')redraw()},
+  team(id,p,m){if(!p||!Number.isInteger(m.t)||!S.teams[m.t])return;if(CH[view]&&CH[view].o[CH[view].f]==id&&!(view=='scribble'&&SC.phase=='done'))return;p.t=m.t;save();if(view=='join')redraw()},
   ans(id,p,m){
     if(!p||view!='trivia'||TQ.phase!='ask'||m.u!==triviaKey()||![0,1,2,3].includes(m.j))return;
     if(TQ.tEnd&&performance.now()>TQ.tEnd+800)return;
@@ -1180,9 +1228,11 @@ const DO={
     if(!p||view!='stuffers'||Q.phase!='vote'||m.u!==Q.pi)return;const o=Q.order[m.j];if(o===undefined||o===p.t)return;
     Q.pv[id]=o;redraw();
   },
-  claim(id,p,m){if(!p||view!='scribble'||SC.phase!='ready'||m.u!==SC.code||p.t!==SC.team||drawerName()&&isLive(SC.dr))return;SC.dr=id;redraw()},
-  unclaim(id){if(view=='scribble'&&SC.phase=='ready'&&SC.dr==id){SC.dr=null;SC.code=newCode();redraw()}},
-  word(id,p,m){if(view=='scribble'&&SC.phase=='ready'&&SC.dr==id&&m.u===SC.code){SC.code=newCode();redraw()}},
+  /* the chosen player tapped to reveal, or passed to someone else */
+  seen(id){const G=CH[view];if(G&&G.o[G.f]==id&&!G.o.saw){G.o.saw=true;redraw&&redraw()}},
+  pass(id){const G=CH[view];if(!G||G.o[G.f]!=id||view=='scribble'&&SC.phase!='ready'||view=='dial'&&D.phase!='psychic'||view=='reverse'&&R.a)return;chDrop(G);redraw()},
+  clue(id,p,m){if(view=='dial'&&D.ps==id&&m.u===D.di+'-'+D.code)D.go()},
+  word(id,p,m){if(view=='scribble'&&SC.phase=='ready'&&SC.dr==id&&m.u===SC.code){SC.code=newCode();SC.saw=false;redraw()}},
   go(id,p,m){if(view=='scribble'&&SC.dr==id&&m.u===SC.code)SC.go()},
   got(id,p,m){if(view=='scribble'&&SC.dr==id&&m.u===SC.code)SC.end(true)},
   seg(id,p,m){
@@ -1198,10 +1248,10 @@ const DO={
     if(m.d&&Number.isFinite(m.t)){h.got=h.ph.length;h.time=Math.max(h.ph.length/25,Math.min(m.t/1000,(Date.now()-X.go)/1000+.5))}
   },
   role(id,p,m){
-    if(!p||view!='reverse'||R.tab!='record'||m.u!==R.u||!['sp','mi'].includes(m.w)||m.w=='mi'&&!R.a||roleName(m.w)&&isLive(R[m.w])||R.sp==id&&m.w=='mi')return;
+    if(!p||view!='reverse'||R.tab!='record'||m.u!==R.u||m.w!='mi'||!R.a||roleName(m.w)&&isLive(R[m.w])||R.sp==id&&m.w=='mi')return;
     R[m.w]=id;redraw();
   },
-  unrole(id,p,m){if(view=='reverse'&&['sp','mi'].includes(m.w)&&R[m.w]==id){R[m.w]=null;redraw()}},
+  unrole(id,p,m){if(view=='reverse'&&m.w=='mi'&&R[m.w]==id){R[m.w]=null;redraw()}},
   replay(id,p,m){if(view=='reverse'&&R.mi==id&&R.a&&m.u===R.u&&!R.rec)play(R.a.rev)},
   /* a recording arrives in pieces, in any order */
   aud(id,p,m){
@@ -1247,7 +1297,7 @@ function joinView(){
     if(!P.room){
       el.innerHTML=`<h2>Play with phones</h2><p style="font-size:19px;max-width:36em">Guests scan a code with their camera and play on their own phones. No app and no account. Do this on the party laptop, because this screen becomes the TV.</p>
       <div class="row" style="margin-top:18px"><button class="pri big" id="pon">${P.opening?'Starting':'Start phones'}</button>${S.room&&Object.keys(S.pl||{}).length?'<button id="pnew">Start over with a new code</button>':''}</div>
-      <p class="mute" style="margin-top:18px">Phones work in Scribble Sleigh, Thumb Race, Backwards Carols, Jingle Brains and Stocking Stuffers. In Tinsel Dial they can still open Secret peek.</p>`;
+      <p class="mute" style="margin-top:18px">Phones work in every game.</p>`;
       const go=async f=>{const w=phonesOpen(f);draw();await w;if(view=='join')draw()};
       $('#pon').onclick=()=>go(false);if($('#pnew'))$('#pnew').onclick=()=>go(true);return;
     }
@@ -1263,7 +1313,7 @@ function joinView(){
     ${none.length?`<div class="howband bleed"><b>Picking a team:</b> ${none.map(([,p])=>esc(p.n)).join(', ')}</div>`:''}
     <div class="row" style="margin-top:18px"><a class="pri big" href="#home" style="text-decoration:none">Pick a game</a><button id="peven">Shuffle into even teams</button><button id="poff">Turn phones off</button></div>`;
     $$('[data-mv]').forEach(b=>b.onclick=()=>{const p=S.pl[b.dataset.mv];p.t=((p.t??-1)+1)%S.teams.length;save();draw()});
-    $$('[data-kick]').forEach(b=>b.onclick=()=>{delete S.pl[b.dataset.kick];if(SC.dr==b.dataset.kick)SC.dr=null;save();draw()});
+    $$('[data-kick]').forEach(b=>b.onclick=()=>{delete S.pl[b.dataset.kick];save();draw()});
     $('#peven').onclick=()=>{shuffle(players()).forEach(([,p],i)=>p.t=i%S.teams.length);save();draw()};
     $('#poff').onclick=()=>{phonesClose();draw()};
   };
@@ -1278,11 +1328,11 @@ addEventListener('keydown',e=>{if(e.key=='Escape')closeSide()});
 $('#side').addEventListener('click',e=>{const a=e.target.closest('a.sl');if(a&&a.getAttribute('href')===location.hash)closeSide()});
 function howto(){
   const G=[
-   ['Backwards Carols','#reverse',['Record and reverse: the Speaker types the TV code into Secret peek on their phone to see a secret phrase, then records it. The game plays it backwards.','A Mimic from the guessing team copies the backwards gibberish into the mic. The game flips their copy forwards, and their team guesses the phrase.','Right guess is 2 points. Another team can steal for 1.','Name that backwards carol: a classic carol plays in reverse. First team to shout the title gets 2.','With phones on, the Speaker and the Mimic record on their own phones and the TV plays it. Without them, record on the laptop. Allow the microphone when the browser asks.']],
-   ['Tinsel Dial','#dial',['The playing team picks a Psychic. The TV shows a secret code, and the Psychic types it into Secret peek on their own phone to see the hidden target on a scale (like Naughty to Nice).','The Psychic gives one clue that fits that spot, and the team drags the dial to where they think it is.','Bullseye 4 (mustard), next ring 3 (pink), outer ring 2 (orange).','The next team guesses whether the target is left or right of the dial for a 1-point steal.']],
+   ['Backwards Carols','#reverse',['Record and reverse: the TV suggests a Speaker from the team whose turn it is. Press OK or choose someone else. Only then can they see the secret phrase, on their phone. They record it. The game plays it backwards.','A Mimic from the guessing team copies the backwards gibberish into the mic. The game flips their copy forwards, and their team guesses the phrase.','Right guess is 2 points. Another team can steal for 1.','Name that backwards carol: a classic carol plays in reverse. First team to shout the title gets 2.','With phones on, the Speaker and the Mimic record on their own phones and the TV plays it. Without them, record on the laptop. Allow the microphone when the browser asks.']],
+   ['Tinsel Dial','#dial',['The TV suggests a Psychic from the playing team. Press OK or choose someone else. Only then can they see the hidden target, on their phone, on a scale like Naughty to Nice.','The Psychic gives one clue that fits that spot, and the team drags the dial to where they think it is.','Bullseye 4 (mustard), next ring 3 (pink), outer ring 2 (orange).','The next team guesses whether the target is left or right of the dial for a 1-point steal.']],
    ['Thumb Race','#texting',['One keyboard per round: TV remote, brick phone (tap a key several times per letter), predictive T9, then full keyboard. Untick rounds you want to skip.','With phones on, set up the round here and racers type on their own phones, all at once. Pick one racer per team, or tick Everyone races.','Without phones, each team sends one typist to the laptop per round, and each gets their own passage.','Ranked by letters per second, so a longer passage is no disadvantage. Best gets 3 points, then 2, then 1. Running out of time counts the letters typed so far.']],
    ['Jingle Brains','#trivia',['A Christmas question and four answers appear on the TV. Read it out loud.','Count “1, 2, 3” and every team holds up 1 to 4 fingers at the same time.','Reveal the answer, tap the teams that got it right, and each gets 1 point. An optional 20-second timer keeps things moving.']],
-   ['Scribble Sleigh','#scribble',['The playing team picks a drawer, who types the TV code into Secret peek (Drawing word) to see a secret word.','The drawer draws it on paper, a whiteboard or this screen. No letters, numbers or talking.','Guess it within 60 seconds for 2 points. If time runs out, another team can steal for 1.']],
+   ['Scribble Sleigh','#scribble',['The TV suggests a drawer from the playing team. Press OK or choose someone else. Only then can they see the secret word, on their phone.','The drawer draws it on paper, a whiteboard or this screen. No letters, numbers or talking.','Guess it within 60 seconds for 2 points. If time runs out, another team can steal for 1.']],
    ['Stocking Stuffers','#stuffers',['Everyone sees one prompt. Each team takes the laptop and secretly types its funniest answer.','Answers are shown without names. Read them out and count hands for each one.','Most votes gets 3, runner-up gets 1. A decoy answer from Santa’s elves can be slipped in to trick people.']]
   ];
   $('#app').innerHTML=`<h2>How to play</h2>

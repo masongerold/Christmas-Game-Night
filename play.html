@@ -152,7 +152,7 @@ function draw(){
   if(g.k=='stuffers')return stuffers(g,p,T);
   if(g.k=='scribble')return scribble(g,p,T);
   if(g.k=='reverse')return reverse(g,p,T);
-  if(g.k=='dial')return wait('peek-'+g.k,'Eyes up!','Watch the TV.',`<p style="margin-top:24px">Are you the Psychic?<br><a href="index.html#peek" target="_blank" rel="noopener">Open Secret peek</a> and type the code from the TV.</p>`);
+  if(g.k=='dial')return dial(g,p,T);
   if(g.k=='texting')return texting(g,p,T);
   wait('lobby',"You're in!",`${esc(p.n)}, look at the TV. The next game starts soon.`);
 }
@@ -215,15 +215,15 @@ function scribble(g,p,T){
   const D=st.teams[g.team],my=g.team===p.t,dn=st.pl[g.dr]&&st.pl[g.dr].n,u=g.u;
   if(g.ph=='done')return wait('sd'+u,g.got?'Got it!':'Time!',`The word was <b>${esc(g.word)}</b>.`,!g.got&&!my?'<p>Can your team steal it?</p>':'');
   if(g.dr==me){
+    if(g.ph=='ready'&&gate(g))return;
     const w=priv&&priv.u===u?priv.w:null;
     if(!w)return wait('sw'+u,'Shhh!','Getting your secret word…');
     if(g.ph=='ready')return show('sr'+u,`<div class="mid"><p>Keep your screen hidden. Your word is</p><div class="big" style="color:var(--y)">${kt(w)}</div><p>No letters, numbers or talking. ${esc(T.n)} has 60 seconds.</p></div><div class="band stack"><button class="pri" id="go">Start drawing</button><button id="nw">Different word</button><button id="un">Let someone else draw</button></div>`,()=>{
-      $('#go').onclick=()=>{tell({k:'go',u});$('#go').disabled=true;setTimeout(()=>{const b=$('#go');if(b)b.disabled=false},3000)};$('#nw').onclick=()=>tell({k:'word',u});$('#un').onclick=()=>tell({k:'unclaim'})});
+      $('#go').onclick=()=>{tell({k:'go',u});$('#go').disabled=true;setTimeout(()=>{const b=$('#go');if(b)b.disabled=false},3000)};$('#nw').onclick=()=>tell({k:'word',u});$('#un').onclick=()=>tell({k:'pass'})});
     return show('pad'+u,`<div class="top dk"><span class="word">${esc(w)}</span><span class="clk" data-end="${g.end}" style="font-size:32px"></span></div><canvas id="pad" aria-label="Draw here"></canvas><div class="pens">${PENS.map((c,i)=>`<button class="pen" style="--pc:${c}" data-pen="${i}" aria-label="Pen ${i+1}" aria-pressed="${!i}"></button>`).join('')}<button class="clr" id="clr">Clear</button></div><div class="band" style="padding-top:4px"><button class="pri" id="gt">They got it!</button></div>`,()=>setupPad(u));
   }
   if(g.ph=='drawing')return wait('sg'+u,my?'Guess!':'Shhh!',my?`${dn?esc(dn)+' is drawing. ':''}Look at the TV and shout it out.`:`${esc(D.n)} is guessing. If they miss, you can steal it.`,`<div class="clk" data-end="${g.end}" style="font-size:44px"></div>`);
-  if(my&&!dn)return show('sc'+u,`<div class="mid"><div class="big">${kt('Your turn!')}</div><p style="font-size:21px;font-weight:800">${esc(T.n)} needs one person to draw.</p></div><div class="band"><button class="pri" id="cl">I’ll draw</button></div>`,()=>$('#cl').onclick=()=>{tell({k:'claim',u});$('#cl').disabled=true;setTimeout(()=>{const b=$('#cl');if(b)b.disabled=false},3000)});
-  wait('sx'+u+dn,my?'Get ready!':'Eyes up!',dn?`${esc(dn)} is about to draw for ${esc(D.n)}.`:`${esc(D.n)} is picking someone to draw.`);
+  waiting(g,p,'draw');
 }
 function setupPad(u){
   const cv=$('#pad'),c=cv.getContext('2d');let ink=[],cur=null,sent=0,pen=0,e=0,last=0;
@@ -246,25 +246,65 @@ function setupPad(u){
   addEventListener('resize',size);size();
 }
 
+/* ---- The secret: the host confirms who gets it, then that phone taps to reveal ---- */
+function gate(g){
+  if(mine.rev===g.k+g.u)return false;
+  show('gate'+g.k+g.u,`<div class="mid"><div class="big">${kt("It's you!")}</div><p style="font-size:21px;font-weight:800">You get the secret this time. Make sure nobody can see your screen.</p></div><div class="band stack"><button class="pri recb on" id="rv">Tap to reveal</button><button id="ps">Let someone else do it</button></div>`,()=>{
+    $('#rv').onclick=()=>{mine.rev=g.k+g.u;tell({k:'seen'});buzz();draw()};$('#ps').onclick=()=>tell({k:'pass'})});
+  return true;
+}
+function waiting(g,p,verb){
+  const D=st.teams[g.tm]||st.teams[0],id=g.sp||g.dr||g.ps,who=id&&st.pl[id]?st.pl[id].n:g.tv,k='wt'+g.k+g.u;
+  if(who)return wait(k+who,g.tm===p.t?'Get ready!':'Eyes up!',`${esc(who)} is about to ${verb} for ${esc(D.n)}.`);
+  if(g.sg==me)return wait(k+'me',"You're next?",'If the host taps OK on the TV, the secret comes to your phone.');
+  wait(k+g.sg,'Eyes up!',`The host is choosing who will ${verb} for ${esc(D.n)}.`);
+}
+
+/* ---- Tinsel Dial ---- */
+function dialSVG(t,v,show){
+  const cx=200,cy=200,r=180;
+  const P=(v,rr=r)=>{const a=Math.PI*(1-v);return[(cx+rr*Math.cos(a)).toFixed(1),(cy-rr*Math.sin(a)).toFixed(1)]};
+  const wedge=(v1,v2,col)=>{v1=Math.max(0,v1);v2=Math.min(1,v2);if(v2<=v1)return'';const a=P(v1),b=P(v2);return`<path d="M${cx} ${cy}L${a}A${r} ${r} 0 0 1 ${b}Z" fill="${col}"/>`};
+  const half=`M${cx-r} ${cy}A${r} ${r} 0 0 1 ${cx+r} ${cy}Z`;
+  let s=`<defs><pattern id="dk" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 0L3 4L6 0" stroke="rgba(0,0,0,.2)" stroke-width="1.1" fill="none"/><path d="M0 2L3 6L6 2" stroke="rgba(255,255,255,.12)" stroke-width="1.1" fill="none"/></pattern></defs><path d="${half}" fill="#5b2a86"/>`;
+  if(show){s+=wedge(t-.125,t-.075,'#c9470f')+wedge(t+.075,t+.125,'#c9470f')+wedge(t-.075,t-.025,'#d92b78')+wedge(t+.025,t+.075,'#d92b78')+wedge(t-.025,t+.025,'#f7c71e');
+    for(const [o,n] of [[-.1,2],[-.05,3],[0,4],[.05,3],[.1,2]]){const x=t+o;if(x>0.01&&x<.99){const [a,b]=P(x,r-26);const k=knitPath(String(n));s+=`<path transform="translate(${a-k.w*2.2/2} ${b-3.5*2.2}) scale(2.2)" d="${k.d}" fill="none" stroke="${n==4?'#2b1145':'#fff6e6'}" stroke-width=".6" stroke-linecap="round"/>`}}}
+  s+=`<path d="${half}" fill="url(#dk)"/>`;
+  if(v!=null){const [nx,ny]=P(v,r+10),[tx,ty]=P(v,r+16);s+=`<line x1="${cx}" y1="${cy}" x2="${nx}" y2="${ny}" stroke="#2b1145" stroke-width="10" stroke-linecap="round"/><line x1="${cx}" y1="${cy}" x2="${nx}" y2="${ny}" stroke="#fff6e6" stroke-width="5" stroke-linecap="round"/><circle cx="${tx}" cy="${ty}" r="7" fill="#d92b78" stroke="#2b1145" stroke-width="2.5"/>`}
+  return s+`<circle cx="${cx}" cy="${cy}" r="20" fill="#fff6e6" stroke="#2b1145" stroke-width="2"/>${[[-6,-6],[6,-6],[-6,6],[6,6]].map(([a,b])=>`<circle cx="${cx+a}" cy="${cy+b}" r="2.6" fill="#2b1145"/>`).join('')}`;
+}
+function dial(g,p,T){
+  const u=g.u,my=g.team===p.t,D=st.teams[g.team];
+  if(g.ph=='reveal')return wait('dr'+u,g.pts?'Plus '+g.pts+'!':'Missed!',`${esc(D.n)} ${g.pts==4?'hit the bullseye':g.pts?'got close':'missed the target'}.`);
+  if(g.ps==me){
+    if(gate(g))return;const w=priv&&priv.u===u?priv.w:null;if(w==null)return wait('dw'+u,'Shhh!','Getting your target…');
+    return show('dp'+u+g.ph,`<div class="mid"><p>${g.ph=='psychic'?'Keep your screen hidden. Give one clue that sits at the 4.':'Stay quiet and keep a straight face!'}</p><svg viewBox="-10 -12 420 237" style="width:100%;display:block">${dialSVG(w,null,true)}</svg><div style="display:flex;justify-content:space-between;gap:16px;font-size:20px;font-weight:900;text-align:left"><span>← ${esc(g.l)}</span><span style="text-align:right">${esc(g.r)} →</span></div></div>
+      ${g.ph=='psychic'?'<div class="band stack"><button class="pri" id="cg">I’ve said my clue</button><button id="ps">Let someone else do it</button></div>':''}`,()=>{if($('#cg')){$('#cg').onclick=()=>tell({k:'clue',u});$('#ps').onclick=()=>tell({k:'pass'})}});
+  }
+  if(g.ph=='psychic')return waiting(g,p,'give a clue');
+  if(g.ph=='dial')return wait('dd'+u,my?'Turn it!':'Shhh!',my?'Talk it over, then set the dial on the TV.':`${esc(D.n)} is setting the dial.`);
+  const C=(g.team+1)%st.teams.length;wait('dc'+u,p.t===C?'Left or right?':'Eyes up!',p.t===C?'Is the target left or right of the needle? Shout it out to steal a point.':`${esc(st.teams[C].n)} can steal a point.`);
+}
+
 /* ---- Backwards Carols ---- */
-let rec={k:'',s:'idle'},recId=0;
+let rec={k:'',s:'idle'},recId=0;const s0=r=>r.s=='idle';
 function reverse(g,p,T){
   if(g.tab!='record')return wait('rvc','Listen!','Name that backwards carol. First team to shout the right title wins it.');
   const nm=id=>st.pl[id]?st.pl[id].n:'',u=g.u,role=g.sp==me?'sp':g.mi==me?'mi':'';
   if(role=='sp'&&!(g.b)||role=='mi'&&g.a&&!g.b||role=='mi'&&rec.s!='idle'&&rec.k==u+'mi'){
     const slot=role=='sp'?'a':'b',k=u+role;if(rec.k!=k){rec.stop&&rec.stop();rec={k,s:'idle'};recId++}
     if(rec.s=='sending'&&g[slot]===rec.c)rec.s='sent';
-    const w=role=='sp'?(priv&&priv.u===u?priv.w:null):'';if(w===null)return wait('rvw'+u,'Shhh!','Getting your secret phrase…');
+    const w=role=='sp'?(priv&&priv.u===u?priv.w:null):'';if(role=='sp'&&s0(rec)&&gate(g))return;if(w===null)return wait('rvw'+u,'Shhh!','Getting your secret phrase…');
     const s=rec.s,btn={idle:'● Record',asking:'Asking for the microphone…',rec:'■ Tap to stop',sending:'Sending to the TV…',sent:'Record it again'}[s];
     return show('rv'+k+s+(rec.err||''),`<div class="mid">${role=='sp'?`<p>${s=='sent'?'Sent! Listen to it backwards on the TV.':'Keep your screen hidden. Say this out of earshot:'}</p><div class="big" style="color:var(--y)">${kt(w)}</div>`
       :`<div class="big">${kt(s=='sent'?'Sent!':'You’re up!'.replace('’',"'"))}</div><p style="font-size:21px;font-weight:800">${s=='sent'?'Now flip it on the TV and see if your team can guess it.':'Copy the backwards sound, gibberish and all.'}</p>`}
       ${rec.err?`<p class="help" role="alert">${esc(rec.err)}</p>`:''}</div>
       <div class="band stack"><button class="recb ${s=='rec'?'on':''}" id="rb" ${s=='asking'||s=='sending'?'disabled':''}>${btn}</button>${role=='mi'&&s!='rec'&&s!='sending'?'<button id="rp">Play it again on the TV</button>':''}${s=='idle'?`<button id="ru">Let someone else do it</button>`:''}</div>`,()=>{
       $('#rb').onclick=()=>rec.s=='rec'?rec.stop():startRec(u,role,slot);
-      if($('#rp'))$('#rp').onclick=()=>tell({k:'replay',u});if($('#ru'))$('#ru').onclick=()=>tell({k:'unrole',w:role})});
+      if($('#rp'))$('#rp').onclick=()=>tell({k:'replay',u});if($('#ru'))$('#ru').onclick=()=>tell(role=='sp'?{k:'pass'}:{k:'unrole',w:role})});
   }
   const claim=(w,big,small,label)=>show('rvq'+u+w,`<div class="mid"><div class="big">${kt(big)}</div><p style="font-size:21px;font-weight:800">${small}</p></div><div class="band"><button class="pri" id="rc">${label}</button></div>`,()=>$('#rc').onclick=()=>tell({k:'role',w,u}));
-  if(!g.a&&!g.sp)return claim('sp','Who talks?','One person records a secret phrase, and the TV plays it backwards.','I’ll be the Speaker');
+  if(!g.a)return waiting(g,p,'record a secret phrase');
   if(g.a&&!g.b&&!g.mi&&!role)return claim('mi','Who copies?','Someone on the guessing team copies the backwards sound.','I’ll be the Mimic');
   if(g.b)return wait('rvg'+u,'Guess!','Listen to the TV. What was the phrase?');
   wait('rvx'+u+!!g.a+(g.a?g.mi:g.sp),'Listen up!',g.a?(g.mi?`${esc(nm(g.mi))} is copying the backwards sound.`:'Listen to the TV.'):`${esc(nm(g.sp))} is recording a secret phrase.`);

@@ -52,7 +52,10 @@ try{
   await tv.click('#who');await tv.waitForSelector('#next');
   // scribble
   await tv.evaluate(()=>location.hash='scribble');const d=ph[0];
-  await d.click('#cl');await d.waitForSelector('#go');await snap(d,'p-word');await snap(ph[1],'p-other');await d.click('#go');await d.waitForSelector('#pad');await tv.waitForSelector('#live');
+  const suggested=n=>tv.waitForFunction(n=>document.querySelector('.pick .title-big')?.getAttribute('aria-label')==n,n,{timeout:5000}).then(()=>true,()=>false);
+  await tv.waitForSelector('#pkok');check(await tv.$eval('#sgo',b=>b.disabled)&&!(await tv.$('.codebox'))&&!(await d.$('#rv')),'the word is locked until someone is chosen');await snap(tv,'tv-choose');await snap(d,'p-next');
+  await tv.selectOption('#pksel',{index:1});await tv.click('#pkok');await ph[3].waitForSelector('#rv');check(!(await d.$('#rv')),'only the chosen phone can reveal');await snap(ph[3],'p-reveal');await ph[3].click('#rv');await ph[3].waitForSelector('#go');await tv.waitForFunction(()=>document.querySelector('.pick').textContent.includes('have seen'));
+  await ph[3].click('#un');await tv.waitForSelector('#pkok');check(await suggested('Guest 1'),'passing suggests someone else');await tv.click('#pkok');await d.click('#rv');await d.waitForSelector('#go');await snap(d,'p-word');await snap(ph[1],'p-other');await d.click('#go');await d.waitForSelector('#pad');await tv.waitForSelector('#live');
   const r=await d.locator('#pad').boundingBox();check(r.y+r.height<664,'the drawing area fits on the phone');
   const line=async(pts)=>{await d.mouse.move(r.x+pts[0][0]*r.width,r.y+pts[0][1]*r.height);await d.mouse.down();for(const [x,y] of pts.slice(1))await d.mouse.move(r.x+x*r.width,r.y+y*r.height,{steps:12});await d.mouse.up()};
   const circle=(x,y,q)=>Array.from({length:25},(_,i)=>[x+q*Math.cos(i/12*Math.PI),y+q*Math.sin(i/12*Math.PI)]);
@@ -92,8 +95,9 @@ try{
     if(dev=='qw'){await snap(tv,'tv-race-results');await snap(run[0],'p-race-result')}
   }
   // backwards carols: the Speaker and the Mimic record on their phones
-  await tv.evaluate(()=>location.hash='reverse');const sp=ph[2],mi=ph[1];
-  await sp.click('#rc');await sp.waitForSelector('#rb');await snap(sp,'p-speaker');
+  await tv.evaluate(()=>location.hash='reverse');const sp=ph[3],mi=ph[1];
+  await tv.waitForSelector('#pkok');check(await tv.$eval('#reveal',b=>b.disabled)&&!(await tv.$('.secret')),'the phrase is locked until someone is chosen');check(await suggested('Guest 4'),'the game suggests whoever has had fewer turns');
+  await tv.click('#pkok');await sp.click('#rv');await sp.waitForSelector('#rb');await snap(sp,'p-speaker');
   await sp.evaluate(()=>{const m=navigator.mediaDevices;m.real=m.getUserMedia;m.getUserMedia=async()=>{throw new DOMException('no','NotAllowedError')}});
   await sp.click('#rb');await sp.waitForSelector('.help');check((await sp.textContent('.help')).includes('Settings'),'a blocked microphone explains how to fix it');await snap(sp,'p-mic-help');
   await sp.evaluate(()=>{const m=navigator.mediaDevices;m.getUserMedia=m.real});
@@ -103,10 +107,17 @@ try{
   await mi.click('#rc');await mi.waitForSelector('#rp');await snap(mi,'p-mimic');await snap(tv,'tv-carols');await mi.click('#rp');await record(mi,9500).catch(()=>{});
   await tv.waitForSelector('#pb-rev',{timeout:20000});check(true,'the Mimic’s full-length recording reached the TV');
   check(await tv.evaluate(()=>{const c=new AudioContext(),b=c.createBuffer(1,48000,48000),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=.9*Math.sin(i/48000*440*6.283);const r=XMic.unpack(XMic.join(XMic.split(XMic.pack(b))),c).getChannelData(0);let e=0;for(let i=0;i<r.length;i++)e=Math.max(e,Math.abs(r[i]-d[i*3+1]));return r.length==16000&&e<.05}),'sound survives the trip');
-  await tv.click('#reset');await sp.waitForSelector('#rc');check(true,'the next round starts clean');
+  await tv.click('#reset');await tv.waitForSelector('#pkok');await sp.waitForFunction(()=>document.querySelector('#app').textContent.includes('choosing'));check(true,'the next round starts clean');
   await tv.click('#rec-a');await tv.waitForSelector('#stop-a');await tv.waitForTimeout(800);await tv.click('#stop-a');await tv.waitForSelector('#pa-rev');check(true,'recording on the laptop still works');
+  // tinsel dial: the target goes to the chosen phone
+  await tv.evaluate(()=>location.hash='dial');await tv.waitForSelector('#pkok');check(await tv.$eval('#toDial',b=>b.disabled)&&!(await tv.$('#peek')),'the target is locked until someone is chosen');
+  await tv.click('#pkok');const ps=await Promise.any([0,3].map(i=>ph[i].waitForSelector('#rv').then(()=>ph[i])));await ps.click('#rv');await ps.waitForSelector('#cg');await snap(ps,'p-dial');await ps.click('#cg');
+  await tv.waitForSelector('#lock');await tv.click('#lock');await tv.click('[data-g="left"]');await tv.waitForSelector('#next');await ps.waitForFunction(()=>/bullseye|close|missed/.test(document.querySelector('#app').textContent));check(true,'a full Tinsel Dial round plays with phones');
   // backup: no phones
   await tv.evaluate(()=>location.hash='join');await tv.click('#poff');await tv.evaluate(()=>location.hash='trivia');await tv.waitForSelector('#trev');check(!(await tv.$('#phc'))&&(await tv.textContent('#app')).includes('fingers'),'with phones off, the TV version plays as before');
+  for(const [v,locked,open] of [['reverse','#reveal','#peek'],['dial','#toDial','#peek'],['scribble','#sgo','#speek']]){
+    await tv.evaluate(v=>location.hash=v,v);if(v=='reverse')await tv.click('#reset');if(v=='dial')await tv.click('#next');if(v=='scribble'&&await tv.$('#snext'))await tv.click('#snext');await tv.waitForSelector('#pknm');check(await tv.$eval(locked,b=>b.disabled)&&!(await tv.$(open))&&!(await tv.$('.codebox')),`${v} is locked without phones`);
+    await tv.fill('#pknm','Alex');await tv.click('#pkok');await tv.waitForSelector(open);check(!(await tv.$eval(locked,b=>b.disabled))&&!!(await tv.$('.codebox')),`${v} unlocks on the TV once a player is confirmed`)}
   await tv.evaluate(()=>location.hash='texting');await tv.click('[data-round="1"]');await tv.click('#startR');await tv.click('#go');await tv.click('[data-k="2"]');check((await tv.textContent('#lcd'))=='a','the laptop keypad still types one letter per click');
   check(!errs.length,'no page errors '+errs.join(' | '));
 }catch(e){console.error(e.message.slice(0,600),errs);process.exitCode=1}
