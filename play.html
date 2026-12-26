@@ -289,17 +289,18 @@ function dial(g,p,T){
 let rec={k:'',s:'idle'},recId=0;const s0=r=>r.s=='idle';
 function reverse(g,p,T){
   if(g.tab!='record')return wait('rvc','Listen!','Name that backwards carol. First team to shout the right title wins it.');
-  const nm=id=>st.pl[id]?st.pl[id].n:'',u=g.u,role=g.sp==me?'sp':g.mi==me?'mi':'';
-  if(role=='sp'&&!(g.b)||role=='mi'&&g.a&&!g.b||role=='mi'&&rec.s!='idle'&&rec.k==u+'mi'){
+  const nm=id=>st.pl[id]?st.pl[id].n:'',u=g.u,role=g.a&&g.mi==me?'mi':g.sp==me?'sp':'',mute=g.mute?' The laptop is muted: click its screen once, then play it from there.':'';
+  if(role=='sp'&&!g.b||role=='mi'){
     const slot=role=='sp'?'a':'b',k=u+role;if(rec.k!=k){rec.stop&&rec.stop();rec={k,s:'idle'};recId++}
-    if(rec.s=='sending'&&g[slot]===rec.c)rec.s='sent';
+    if(rec.s=='sending'&&g[slot]===rec.c)rec.s='sent';if(rec.s=='sent'&&!g[slot]||rec.s=='sent'&&g[slot]!==rec.c&&role=='mi'&&!g.b)rec.s='idle';if(rec.s=='idle'&&!rec.err&&g[slot])rec.s='sent',rec.c=g[slot];
     const w=role=='sp'?(priv&&priv.u===u?priv.w:null):'';if(role=='sp'&&s0(rec)&&gate(g))return;if(w===null)return wait('rvw'+u,'Shhh!','Getting your secret phrase…');
     const s=rec.s,btn={idle:'● Record',asking:'Asking for the microphone…',rec:'■ Tap to stop',sending:'Sending to the TV…',sent:'Record it again'}[s];
-    return show('rv'+k+s+(rec.err||''),`<div class="mid">${role=='sp'?`<p>${s=='sent'?'Sent! Listen to it backwards on the TV.':'Keep your screen hidden. Say this out of earshot:'}</p><div class="big" style="color:var(--y)">${kt(w)}</div>`
-      :`<div class="big">${kt(s=='sent'?'Sent!':'You’re up!'.replace('’',"'"))}</div><p style="font-size:21px;font-weight:800">${s=='sent'?'Now flip it on the TV and see if your team can guess it.':'Copy the backwards sound, gibberish and all.'}</p>`}
+    return show('rv'+k+s+(rec.err||'')+!!g.mute+!!g.mi,`<div class="mid">${role=='sp'?`<p>${s=='sent'?'It reached the TV. Listen to it backwards there.'+mute:'Keep your screen hidden. Say this out of earshot:'}</p><div class="big" style="color:var(--y)">${kt(w)}</div>`
+      :`<div class="big">${kt(s=='sent'?'Sent!':'You’re up!'.replace('’',"'"))}</div><p style="font-size:21px;font-weight:800">${s=='sent'?'It reached the TV. Flip it there and see if your team can guess it.'+mute:'Copy the backwards sound, gibberish and all.'}</p>`}
       ${rec.err?`<p class="help" role="alert">${esc(rec.err)}</p>`:''}</div>
-      <div class="band stack"><button class="recb ${s=='rec'?'on':''}" id="rb" ${s=='asking'||s=='sending'?'disabled':''}>${btn}</button>${role=='mi'&&s!='rec'&&s!='sending'?'<button id="rp">Play it again on the TV</button>':''}${s=='idle'?`<button id="ru">Let someone else do it</button>`:''}</div>`,()=>{
+      <div class="band stack"><button class="recb ${s=='rec'?'on':''}" id="rb" ${s=='asking'||s=='sending'?'disabled':''}>${btn}</button>${role=='mi'&&s!='rec'&&s!='sending'?'<button id="rp">Play it again on the TV</button>':''}${role=='sp'&&s=='sent'&&!g.mi?'<button id="rm">I’ll be the Mimic too</button>':''}${s=='idle'?`<button id="ru">Let someone else do it</button>`:''}</div>`,()=>{
       $('#rb').onclick=()=>rec.s=='rec'?rec.stop():startRec(u,role,slot);
+      if($('#rm'))$('#rm').onclick=()=>tell({k:'role',w:'mi',u});
       if($('#rp'))$('#rp').onclick=()=>tell({k:'replay',u});if($('#ru'))$('#ru').onclick=()=>tell(role=='sp'?{k:'pass'}:{k:'unrole',w:role})});
   }
   const claim=(w,big,small,label)=>show('rvq'+u+w,`<div class="mid"><div class="big">${kt(big)}</div><p style="font-size:21px;font-weight:800">${small}</p></div><div class="band"><button class="pri" id="rc">${label}</button></div>`,()=>$('#rc').onclick=()=>tell({k:'role',w,u}));

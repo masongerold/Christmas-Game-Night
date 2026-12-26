@@ -1,32 +1,12 @@
-// Plays Jingle Brains, Stocking Stuffers and Scribble Sleigh with one TV and several simulated phones.
-// BASE=https://... tests a published copy instead of these files.
-// RELAY=local runs its own relay (needs aedes and ws). Otherwise the real public relays are used.
-import http from 'node:http';import fs from 'node:fs';import path from 'node:path';import {createRequire} from 'node:module';
-const require=createRequire(process.env.MODULES?path.join(process.env.MODULES,'x.js'):import.meta.url);
-const {chromium,devices}=require('playwright');
-const root=path.resolve(import.meta.dirname,'..'),N=+process.env.PHONES||6,shots=process.env.SHOTS,PORT=+process.env.PORT||8123;
-const types={'.html':'text/html','.js':'text/javascript'};
-const web=http.createServer((q,r)=>{const f=path.join(root,path.normalize(decodeURIComponent(new URL(q.url,'http://x').pathname)).replace(/\/$/,'/index.html'));
-  if(!f.startsWith(root)||!fs.existsSync(f)){r.writeHead(404).end();return}r.writeHead(200,{'content-type':types[path.extname(f)]||'text/plain'});r.end(fs.readFileSync(f))});
-await new Promise(ok=>web.listen(PORT,ok));
-let relays=process.env.RELAYS?process.env.RELAYS.split(','):null;
-if(process.env.RELAY=='local'){
-  const {Aedes}=require('aedes'),{WebSocketServer,createWebSocketStream}=require('ws');const broker=await Aedes.createBroker();
-  const s=http.createServer();new WebSocketServer({server:s}).on('connection',(w,q)=>broker.handle(createWebSocketStream(w),q));await new Promise(ok=>s.listen(PORT+1,ok));
-  relays=[`ws://localhost:${PORT+1}`,'ws://localhost:9/dead'];
-}
-const base=process.env.BASE||`http://localhost:${PORT}/`,errs=[];
-const check=(ok,what)=>{if(!ok)throw new Error('FAILED: '+what);console.log('ok  '+what)};
-const b=await chromium.launch({args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']});
-const ctx=async o=>{const c=await b.newContext(o);await c.route(/fonts\.(googleapis|gstatic)/,r=>r.abort());if(relays)await c.addInitScript(r=>{window.XNET_RELAYS=r},relays);await c.addInitScript(()=>sessionStorage.setItem('gift-opened','1'));
-  const p=await c.newPage();p.setDefaultTimeout(30000);p.on('pageerror',e=>errs.push(e.message));return p};
-const snap=async(p,n)=>shots&&p.screenshot({path:`${shots}/${n}.png`});
+// Plays every game with one TV and several simulated phones. See kit.mjs for the settings.
+import {base,b,ctx,check,snap,done,errs,phone} from './kit.mjs';
+const N=+process.env.PHONES||6;
 try{
   const tv=await ctx({viewport:{width:1366,height:768}});
   await tv.goto(base+'index.html#join');await tv.click('#pon');await tv.waitForSelector('.code');await tv.waitForFunction(()=>!document.querySelector('.note'));
   const code=await tv.getAttribute('.code','aria-label');await tv.waitForSelector('.qr svg');
   const ph=[];
-  for(let i=0;i<N;i++){const p=await ctx({...devices['iPhone 13'],defaultBrowserType:undefined});ph.push(p);await p.goto(base+'play.html#'+code);await p.fill('#nm','Guest '+(i+1));if(!i)await snap(p,'p-name');await p.click('.pri');await p.waitForSelector('[data-t]');if(!i)await snap(p,'p-team');await p.click(`[data-t="${i%3}"]`)}
+  for(let i=0;i<N;i++){const p=await ctx(phone);ph.push(p);await p.goto(base+'play.html#'+code);await p.fill('#nm','Guest '+(i+1));if(!i)await snap(p,'p-name');await p.click('.pri');await p.waitForSelector('[data-t]');if(!i)await snap(p,'p-team');await p.click(`[data-t="${i%3}"]`)}
   await tv.waitForFunction(n=>document.querySelectorAll('.who-row').length==n&&document.querySelector('#joinChip').textContent.includes(n+' phone'),N);await snap(tv,'tv-join');
   check(true,`${N} phones joined room ${code}`);
   const snow=p=>p.evaluate(()=>{const c=document.querySelector('#snow');return!!c&&!c.hidden});
@@ -120,5 +100,5 @@ try{
     await tv.fill('#pknm','Alex');await tv.click('#pkok');await tv.waitForSelector(open);check(!(await tv.$eval(locked,b=>b.disabled))&&!!(await tv.$('.codebox')),`${v} unlocks on the TV once a player is confirmed`)}
   await tv.evaluate(()=>location.hash='texting');await tv.click('[data-round="1"]');await tv.click('#startR');await tv.click('#go');await tv.click('[data-k="2"]');check((await tv.textContent('#lcd'))=='a','the laptop keypad still types one letter per click');
   check(!errs.length,'no page errors '+errs.join(' | '));
-}catch(e){console.error(e.message.slice(0,600),errs);process.exitCode=1}
-await b.close();process.exit();
+  await done();
+}catch(e){await done(e)}
